@@ -131,7 +131,7 @@ export function PogojiVsebina() {
 
       <H>13. Prekinitev, izvoz in izbris podatkov</H>
       <Ul items={[
-        "Stranke lahko kadar koli izvozite (Stranke → Izvozi). Za izvoz drugih podatkov nam pišite.",
+        "Vse svoje podatke lahko kadar koli prenesete (Nastavitve → Vaši podatki). Vsak mesec pripravimo tudi varnostno kopijo, ki je shranjena zasebno; hranimo zadnje tri.",
         "Izbris računa in vseh podatkov lahko zahtevate kadar koli; izvedemo ga v 30 dneh.",
         "Po prenehanju naročnine podatke hranimo največ 12 mesecev (da lahko naročnino obnovite), nato jih izbrišemo, razen podatkov, ki jih moramo hraniti po zakonu (npr. računovodski).",
         "Račun lahko zapremo ob hujši kršitvi teh pogojev, zlasti ob pošiljanju neželene pošte; o tem vas obvestimo.",
