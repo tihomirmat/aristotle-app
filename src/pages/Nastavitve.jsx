@@ -23,6 +23,8 @@ import ConnectionsOverview, { CampaignMailboxesCard, InvoiceAddressCard } from "
 import AutoSendCard from "@/components/nastavitve/AutoSendCard";
 import FeaturesCard from "@/components/nastavitve/FeaturesCard";
 import SourcesTab from "@/components/nastavitve/SourcesTab";
+import DataTab from "@/components/nastavitve/DataTab";
+import { Database } from "lucide-react";
 import { Users as UsersIcon } from "lucide-react";
 import ServicesPicker from "@/components/ServicesPicker";
 import IndustryPicker from "@/components/IndustryPicker";
@@ -232,6 +234,7 @@ export default function Nastavitve() {
             ["integracije", Mail, "Povezave", "E-poštni predal, naslovi, koledar"],
             ["termini", Calendar, "Termini", "Google Koledar in prosti termini"],
             ["billing", CreditCard, "Naročnina", "Paket in plačila"],
+            ["podatki", Database, "Vaši podatki", "Prenos in mesečna kopija"],
             ...(user?.role === "admin" ? [["racuni", FileText, "Računi (admin)", "Naslov za posredovanje, webhook"]] : []),
           ].map(([v, Icon, label, hint]) => (
             <TabsTrigger key={v} value={v}
@@ -405,6 +408,11 @@ export default function Nastavitve() {
         {/* TERMINI */}
         <TabsContent value="termini">
           <TerminiTab business={business} />
+        </TabsContent>
+
+        {/* VAŠI PODATKI */}
+        <TabsContent value="podatki">
+          <DataTab business={business} />
         </TabsContent>
 
         {/* BILLING */}
