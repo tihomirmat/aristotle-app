@@ -1,0 +1,44 @@
+{
+  "name": "TMP export test",
+  "description": "Za\u010dasno: preizkus izvoza podatkov (Spletnost d.o.o.).",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "interval",
+      "cron_expression": null,
+      "one_time_date": null,
+      "timezone": "UTC",
+      "interval_value": 1,
+      "interval_unit": "days",
+      "interval_anchor": "2026-11-01T03:00:00",
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "tmp_export_test",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "dataExport",
+            "args": {
+              "action": "create",
+              "business_id": "69fdc32dd7a14b17ffa223d1"
+            }
+          },
+          "then": "end"
+        }
+      }
+    ]
+  }
+}
