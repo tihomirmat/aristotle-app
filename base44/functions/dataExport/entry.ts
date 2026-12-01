@@ -69,7 +69,7 @@ ${Object.entries(counts).map(([k, n]) => `- ${k}: ${n}`).join('\n')}
 To so vaši podatki. Hranite jih varno, ker vsebujejo osebne podatke vaših strank.
 `;
 
-async function buildExport(sr, business, trigger) {
+async function buildExport(sr, core, business, trigger) {
   const zip = new JSZip();
   const all = { podjetje: clean(business) };
   const counts = {};
@@ -87,7 +87,7 @@ async function buildExport(sr, business, trigger) {
   const bytes = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
   const safe = String(business.name || 'podjetje').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'podjetje';
   const file_name = `kopija-${safe}-${date}.zip`;
-  const { file_uri } = await sr.__core.UploadPrivateFile({ file: new File([bytes], file_name, { type: 'application/zip' }) });
+  const { file_uri } = await core.UploadPrivateFile({ file: new File([bytes], file_name, { type: 'application/zip' }) });
   const owner = business.owner_email || business.created_by;
   const rec = await sr.DataExport.create({
     business_id: business.id, owner_email: owner, file_uri, file_name, size_bytes: bytes.length, counts, trigger,
@@ -110,8 +110,7 @@ Deno.serve(async (req) => {
     if (!user && !internal) return Response.json({ error: 'Unauthorized', version: VERSION }, { status: 401 });
 
     const srEnt = base44.asServiceRole.entities;
-    const sr = Object.assign(Object.create(srEnt), { __core: base44.asServiceRole.integrations.Core });
-    for (const k of ['DataExport', ...ENTITIES.map(([, e]) => e)]) sr[k] = srEnt[k];
+    const core = base44.asServiceRole.integrations.Core;
     const action = body.action || 'create';
 
     if (action === 'monthly') {
@@ -120,7 +119,7 @@ Deno.serve(async (req) => {
       const results = [];
       for (const b of businesses) {
         try {
-          const rec = await buildExport(sr, b, 'monthly');
+          const rec = await buildExport(srEnt, core, b, 'monthly');
           const to = b.owner_email || b.created_by;
           const total = Object.values(rec.counts || {}).reduce((a, n) => a + n, 0);
           await base44.asServiceRole.integrations.Core.SendEmail({
@@ -156,7 +155,7 @@ Deno.serve(async (req) => {
     const b = (await srEnt.Business.filter({ id: body.business_id }))[0];
     if (!b) return Response.json({ error: 'Podjetje ni najdeno.' });
     if (!internal && !ownsBusiness(user, b)) return Response.json({ error: 'Nimate dostopa.' });
-    const rec = await buildExport(sr, b, 'manual');
+    const rec = await buildExport(srEnt, core, b, 'manual');
     const { signed_url } = await base44.asServiceRole.integrations.Core.CreateFileSignedUrl({ file_uri: rec.file_uri, expires_in: 300 });
     return Response.json({ success: true, export: { id: rec.id, file_name: rec.file_name, size_bytes: rec.size_bytes, counts: rec.counts, created_date: rec.created_date }, url: signed_url, version: VERSION });
   } catch (error) {
