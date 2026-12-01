@@ -1,0 +1,95 @@
+{
+  "name": "DataExport",
+  "type": "object",
+  "properties": {
+    "business_id": {
+      "type": "string"
+    },
+    "owner_email": {
+      "type": "string"
+    },
+    "file_uri": {
+      "type": "string",
+      "description": "Zasebna datoteka (ZIP) \u2014 prenos samo prek podpisane povezave"
+    },
+    "file_name": {
+      "type": "string"
+    },
+    "size_bytes": {
+      "type": "number"
+    },
+    "counts": {
+      "type": "object",
+      "description": "\u0160tevilo zapisov po vrstah"
+    },
+    "trigger": {
+      "type": "string",
+      "enum": [
+        "manual",
+        "monthly"
+      ],
+      "default": "manual"
+    },
+    "is_demo": {
+      "type": "boolean",
+      "default": false
+    }
+  },
+  "required": [
+    "business_id"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "created_by": "{{user.email}}"
+        },
+        {
+          "owner_email": "{{user.email}}"
+        },
+        {
+          "data.owner_email": "{{user.email}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "created_by": "{{user.email}}"
+        },
+        {
+          "owner_email": "{{user.email}}"
+        },
+        {
+          "data.owner_email": "{{user.email}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}
