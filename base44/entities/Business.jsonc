@@ -610,6 +610,11 @@
       "type": "string",
       "description": "E-po\u0161ta lastnika podjetja. Nujno za RLS vidljivost, ker service-role zapisi dobijo created_by = service+... (completeOnboarding)."
     },
+    "monthly_export_enabled": {
+      "type": "boolean",
+      "default": true,
+      "description": "Vsak mesec pripravi kopijo vseh podatkov in po\u0161lje obvestilo lastniku"
+    },
     "terms_version": {
       "type": "string",
       "description": "Razli\u010dica splo\u0161nih pogojev, ki jo je lastnik sprejel (TERMS_VERSION v src/pages/Pravno.jsx)"
