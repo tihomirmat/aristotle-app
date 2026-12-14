@@ -1,0 +1,1 @@
+import React from "react"; export const useBusiness = () => globalThis.__biz; export const BusinessProvider = ({ children }) => children;

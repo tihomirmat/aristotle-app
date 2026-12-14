@@ -1,0 +1,2 @@
+const ent = new Proxy({}, { get: () => ({ filter: async () => [], list: async () => [], update: async () => ({}), create: async () => ({}), delete: async () => ({}) }) });
+export const base44 = { entities: ent, auth: { me: async () => ({}) }, integrations: { Core: { UploadFile: async () => ({}) } }, functions: { invoke: async () => ({}) } };
