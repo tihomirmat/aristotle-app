@@ -67,7 +67,7 @@ export default function Sidebar({ collapsed, setCollapsed }) {
     {
       title: "Pomočniki",
       items: [
-        { path: "/pomocniki", label: "Vsi pomočniki", icon: LayoutGrid },
+        { path: "/pomocniki", label: "Vsi moduli", icon: LayoutGrid },
         { feature: "chat", path: "/klepet", label: "Spletni klepet", icon: MessageSquare, locked: !hasModule(business, "pillar_chatbot"), lockDesc: "AI klepet na vaši spletni strani, ki odgovarja 24/7." },
         { feature: "reviews", path: "/ocene", label: "Google ocene", icon: Star, locked: !hasModule(business, "pillar_reviews"), lockDesc: "Samodejne prošnje za Google ocene in priporočila." },
         { feature: "offers", path: "/ponudbe", label: "Ponudbe", icon: FileSignature, locked: !hasModule(business, "pillar_offers"), lockDesc: "Priprava ponudb v PDF v nekaj minutah." },
@@ -124,14 +124,17 @@ export default function Sidebar({ collapsed, setCollapsed }) {
         </div>
         {!collapsed && (
           <div className="leading-tight">
-            <p className="font-display font-bold text-[15px] text-foreground tracking-tight">AI Aristotle</p>
-            <p className="text-[10px] uppercase tracking-[0.18em] text-sidebar-foreground/60">by Spletnost</p>
+            <p className="font-display font-bold text-[15px] text-foreground tracking-tight">BIRO 2</p>
+            <p className="text-[10px] uppercase tracking-[0.18em] text-sidebar-foreground/60">Spletnost</p>
           </div>
         )}
       </div>
 
       {/* Nav */}
       <nav className="flex-1 py-2 px-3 space-y-5 overflow-y-auto">
+        <a href="https://app.spletnost.si" target="_blank" rel="noopener noreferrer" aria-label="Odpri DIGI CRM v novem zavihku" className="flex items-center gap-3 p-3 mx-1 rounded-xl text-sm border border-white/15 hover:bg-white/10">
+          <Building2 className="h-4 w-4 shrink-0" />{!collapsed && <><span>DIGI CRM</span><span className="ml-auto">↗</span></>}
+        </a>
         {groups.map((g) => ({ ...g, items: g.items.filter((item) => !item.feature || featureOn(business, item.feature)) })).map((g) => (
           <div key={g.title} className="space-y-0.5">
             {!collapsed && <p className="text-[10px] uppercase tracking-[0.16em] text-sidebar-foreground/40 px-3 pb-1.5">{g.title}</p>}
