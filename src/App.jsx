@@ -19,6 +19,7 @@ import Opravila from '@/pages/Opravila';
 import Kampanje from '@/pages/Kampanje';
 import Klepet from '@/pages/Klepet';
 import Pomocniki from '@/pages/Pomocniki';
+import Zacetek from '@/pages/Zacetek';
 import Asistent from '@/pages/Asistent';
 import Termini from '@/pages/Termini';
 import Ocene from '@/pages/Ocene';
@@ -87,6 +88,7 @@ const AppRoutes = () => {
         <Route path="/podjetja/:id" element={<PodjetjeDetail />} />
         <Route path="/opravila" element={<Opravila />} />
         <Route path="/kampanje" element={<Kampanje />} />
+        <Route path="/zacetek" element={<Zacetek />} />
         <Route path="/pomocniki" element={<Pomocniki />} />
         <Route path="/klepet" element={<Klepet />} />
         <Route path="/asistent" element={<Asistent />} />
