@@ -72,7 +72,8 @@ export default function Racuni() {
 
   const mailOn = !!business?.imap_enabled;
   const accOn = !!business?.accountant_email && !!business?.invoice_enabled;
-  const allSet = mailOn && accOn;
+  const smtpOn = business?.email_provider === "smtp" && !!business?.smtp_host && !!business?.smtp_user;
+  const allSet = mailOn && accOn && smtpOn;
   const now = new Date();
   const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   const prevKey = monthKey(prev);
@@ -130,6 +131,22 @@ export default function Racuni() {
     if (ok) { toast.success(ok === 1 ? "Račun je dodan." : `Dodano: ${cnt(ok, W.racun)}.`); queryClient.invalidateQueries({ queryKey: ["invoices", business?.id] }); }
   }, [business, queryClient]);
 
+  const openPackage = async (ref) => {
+    const tab = window.open("about:blank", "_blank");
+    if (tab) tab.opener = null;
+    try {
+      const url = ref.startsWith("private:")
+        ? (await base44.integrations.Core.CreateFileSignedUrl({ file_uri: ref.slice(8), expires_in: 300 })).signed_url
+        : ref;
+      if (!url || new URL(url).protocol !== "https:") throw new Error("Paketa ni mogoče odpreti.");
+      if (tab) tab.location.replace(url);
+      else window.location.assign(url);
+    } catch (error) {
+      tab?.close();
+      toast.error(fnError(error));
+    }
+  };
+
   const sendNow = async () => {
     setSending(true);
     try {
@@ -150,7 +167,7 @@ export default function Racuni() {
   return (
     <div className="space-y-6">
       <HelperHeader icon={FileText} tone="green" title="Računi za računovodjo" subtitle="Račune dobaviteljev zberemo na enem mestu in jih enkrat na mesec pošljemo vašemu računovodji."
-        ok={accOn} statusLabel={accOn ? "Deluje samodejno" : "Vpišite računovodjo"}>
+        ok={accOn && smtpOn} statusLabel={!smtpOn ? "Povežite predal SMTP" : accOn ? "Deluje samodejno" : "Vpišite računovodjo"}>
         {allSet && !showSetup && <Button className="btn-brand gap-2" onClick={() => fileInputRef.current?.click()} disabled={uploading > 0}>{uploading > 0 ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}Dodaj račun</Button>}
       </HelperHeader>
 
@@ -261,7 +278,8 @@ export default function Racuni() {
               {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}Pošlji račune za {monthLabel(prevKey)} zdaj
             </Button>
             {!accOn && <p className="text-xs text-muted-foreground mt-2">Najprej vpišite e-naslov računovodje (korak 3 zgoraj).</p>}
-            {accOn && <p className="text-xs text-muted-foreground mt-2">Sicer jih pošljemo sami 1. v mesecu. Računi tekočega meseca gredo naslednji mesec. Računi z oznako »Ne pošiljaj računovodji« ne gredo nikoli.</p>}
+            {!smtpOn && <Link className="block text-xs mt-2 underline" to="/nastavitve?tab=integracije">Za pošiljanje povežite svoj predal SMTP.</Link>}
+            {accOn && smtpOn && <p className="text-xs text-muted-foreground mt-2">Povezava do paketa velja 24 ur. Račune pošljemo sami 1. v mesecu. Računi tekočega meseca gredo naslednji mesec. Računi z oznako »Ne pošiljaj računovodji« ne gredo nikoli.</p>}
             {business?.accountant_email && <label className="flex items-center gap-2 text-xs text-muted-foreground mt-3 pt-3 border-t cursor-pointer"><Switch checked={!!business.invoice_enabled} onCheckedChange={toggleAuto} />Pošlji samodejno vsakega 1. v mesecu</label>}
           </div>
 
@@ -275,7 +293,7 @@ export default function Racuni() {
                       <p className="font-medium text-sm capitalize">{monthLabel(`${p.period_year}-${String(p.period_month).padStart(2, "0")}`)}</p>
                       <p className="text-xs text-muted-foreground truncate">{cnt(p.invoice_count, W.racun)} · {p.accountant_email}{p.sent_at ? ` · ${format(new Date(p.sent_at), "d. M. yyyy")}` : ""}</p>
                     </div>
-                    {p.zip_file_url && <a href={p.zip_file_url} target="_blank" rel="noopener noreferrer"><Button size="sm" variant="outline" className="gap-1.5 shrink-0"><Download className="w-3.5 h-3.5" />Prenesi</Button></a>}
+                    {p.zip_file_url && <Button onClick={() => openPackage(p.zip_file_url)} size="sm" variant="outline" className="gap-1.5 shrink-0"><Download className="w-3.5 h-3.5" />Prenesi</Button>}
                   </div>
                 ))}
               </div>
