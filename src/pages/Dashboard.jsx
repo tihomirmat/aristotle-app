@@ -176,7 +176,7 @@ export default function Dashboard() {
             </Panel>
           </div>
 
-          <Panel icon={CheckCircle2} title="Pomočniki" to="/pomocniki" cta="Vsi pomočniki" tone="text-muted-foreground">
+          <Panel icon={CheckCircle2} title="Moduli BIRO 2" to="/pomocniki" cta="Vsi moduli" tone="text-muted-foreground">
             <ul className="divide-y">
               {helpers.map((h) => (
                 <li key={h.title}><Link to={h.href} className="flex items-center gap-3 px-5 py-2.5 hover:bg-muted/40">
