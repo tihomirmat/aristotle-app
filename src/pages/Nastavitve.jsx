@@ -368,9 +368,9 @@ export default function Nastavitve() {
                 <h3 className="font-semibold">Preizkus pošte</h3>
                 <p className="text-sm text-muted-foreground">Eno sporočilo s tega predala pošljemo samo na <strong>{target}</strong>.</p>
                 {currentTest && <p role="status" className={currentTest.received ? "text-sm text-emerald-700" : "text-sm"}>{currentTest.message}</p>}
-                {!currentTest?.received && <Button variant="outline" type="button" disabled={smtpTesting} onClick={() => handleTestSmtp(currentTest?.id || "")}>
+                {!currentTest?.received && <button className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50" type="button" disabled={smtpTesting} onClick={() => handleTestSmtp(currentTest?.id || "")}>
                   {smtpTesting ? "Preverjam …" : currentTest?.id ? "Preveri prejem brez pošiljanja" : "Pošlji preizkus na svoj naslov"}
-                </Button>}
+                </button>}
               </div>
             )}
             <InvoiceAddressCard business={business} />
