@@ -26,7 +26,8 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const body = await req.json().catch(() => ({}));
 
-    const { business_id, name, email, phone, message, source, secret } = body;
+    const { business_id, name, phone, message, source, secret } = body;
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
 
     // Optional secret validation
     const expectedSecret = Deno.env.get("LEAD_WEBHOOK_SECRET");
@@ -37,7 +38,7 @@ Deno.serve(async (req) => {
     if (!business_id) {
       return Response.json({ error: "business_id is required" }, { status: 400, headers: corsHeaders });
     }
-    if (!name || !email) {
+    if (typeof name !== 'string' || !name.trim() || !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email)) {
       return Response.json({ error: "name and email are required" }, { status: 400, headers: corsHeaders });
     }
 
@@ -58,12 +59,12 @@ Deno.serve(async (req) => {
     const lead = await base44.asServiceRole.entities.Lead.create({
       business_id,
       name: name.trim(),
-      email: email.trim().toLowerCase(),
+      email,
       phone: phone?.trim() || "",
       notes: message?.trim() || "",
       source: source || "form",
       status: "new",
-      consent_email: body.consent_email ?? true,
+      consent_email: body.consent_email === true,
       created_by: businessOwner,
       owner_email: businessOwner,
     });
