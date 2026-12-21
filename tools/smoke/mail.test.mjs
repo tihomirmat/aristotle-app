@@ -11,7 +11,7 @@ function setup(name, options = {}) {
     email_provider: 'smtp', smtp_host: 'smtp.example.invalid', smtp_user: 'mail@example.invalid', smtp_pass: 'test',
     ...options.business };
   const draft = { id: 'd', business_id: 'b', created_by_id: 'owner', lead_id: 'l', status: 'approved', body: 'Test', pillar: 'manual', ...options.draft };
-  const rows = { Business: [box], DraftMessage: [draft], Lead: [{ id:'l', business_id:'b', email:'example@example.invalid', consent_email:true, ...options.lead }],
+  const rows = { Invoice: options.invoices || [], Business: [box], DraftMessage: [draft], Lead: [{ id:'l', business_id:'b', email:'example@example.invalid', consent_email:true, ...options.lead }],
     OfferGeneration: [{ id:'o', business_id:'b', output_pdf_url:'https://files.example.invalid/sample.pdf', ...options.offer }] };
   const writes = [], sent = [], platform = [], uploads = [];
   const entities = new Proxy({}, { get: (_,kind) => ({
@@ -30,7 +30,7 @@ function setup(name, options = {}) {
   const context = { Response, URL, AbortSignal, TextEncoder, File, Blob, Uint8Array, crypto:webcrypto,
     Deno:{ env:{get:()=>''}, serve:fn => { handler=fn; } }, createClientFromRequest:()=>client, openMailbox:async v=>v,
     hasHtml:()=>false, htmlToText:v=>v, emailifyHtml:v=>v, JSZip:Zip,
-    allRecords:async () => { if(options.exportError) throw Error('read'); return []; },
+    allRecords:async (entity,query) => { if(options.exportError) throw Error('read'); return entity.filter(query); },
     fetch:async () => new Response('PDF', {status:options.fileError ? 404 : 200}),
     nodemailer:{ createTransport:cfg=>({ sendMail:async mail=>{ if(cfg.streamTransport) return {message:'test'}; sent.push({cfg,mail}); return {}; } }) }
   };
@@ -83,4 +83,21 @@ test('izvoz izloči tudi gnezdena gesla in zaščiti CSV',()=>{
 test('izvoz se ustavi ob nepopolnih podatkih',async()=>{
   const t=setup('dataExport',{exportError:true}); const {result}=await t.run({business_id:'b'});
   assert.match(result.error,/Izvoz ni dokončan/); assert.equal(t.writes.length,0); assert.equal(t.uploads.length,0);
+});
+
+const invoice = {id:'a',business_id:'b',status:'captured',received_date:'2026-11-08T11:00:00Z',file_url:'https://files.example.invalid/1',file_name:'racun.pdf'};
+const company = {invoice_enabled:true,accountant_email:'accountant@example.invalid'};
+const month = {business_id:'b',month:11,year:2026};
+test('računi z istim imenom, zasebna povezava in SMTP',async()=>{
+  const t=setup('sendMonthlyInvoicePackage',{business:company,invoices:[invoice,{...invoice,id:'b'},{...invoice,id:'c',status:'excluded'}]});
+  const r=await t.run(month);
+  assert.equal(r.result.results[0].sent,true,JSON.stringify(r));
+  assert.equal(t.sent.length,1); assert.equal(t.sent[0].cfg.requireTLS,true);
+  assert.equal(new Set(t.uploads).size,2); assert.equal(t.writes.filter(w=>w.kind==='Invoice').length,2);
+  assert.equal(t.writes.find(w=>w.kind==='InvoicePackage').fields.zip_file_url,'private:private/test');
+  assert.match(t.sent[0].mail.html,/24 ur/); assert.doesNotMatch(JSON.stringify(r),/limited/);
+});
+for (const [label,opts] of [['brez SMTP',{business:{...company,smtp_pass:''}}],['neberljiva datoteka',{fileError:true}]]) test('računi brez pošiljanja ob napaki — '+label,async()=>{
+  const t=setup('sendMonthlyInvoicePackage',{business:company,invoices:[invoice],...opts});
+  const r=await t.run(month); assert.ok(r.result.results[0].error); assert.equal(t.sent.length,0); assert.equal(t.writes.length,0);
 });
