@@ -1,6 +1,6 @@
 {
   "name": "Review Request ob spremembi statusa leada",
-  "description": "",
+  "description": "Po zaklju\u010dku dela po\u010dakaj izbrani \u010das in pripravi osnutek za ro\u010dno potrditev. Ne po\u0161ilja sporo\u010dil.",
   "trigger": {
     "condition": "${ ((.trigger.changed_fields | index(\"status\") != null) and (.trigger.data.status == \"converted\")) }",
     "config": {
@@ -20,18 +20,102 @@
     },
     "do": [
       {
-        "run_function": {
+        "plan": {
           "call": "invoke_backend_function",
           "with": {
-            "function_name": "onLeadStatusChange",
-            "args": {}
+            "function_name": "reviewAfterService",
+            "args": {
+              "lead_id": "${ .trigger.entity_id }",
+              "action": "plan"
+            }
           },
-          "then": "end"
+          "then": "izbira",
+          "x-base44": {
+            "title": "Preveri pogoje za oceno"
+          }
+        }
+      },
+      {
+        "izbira": {
+          "switch": [
+            {
+              "when": "${ .plan.hours == 2 }",
+              "then": "pocakaj_2",
+              "x-base44": {
+                "title": "Zamik 2 h"
+              }
+            },
+            {
+              "when": "${ .plan.hours == 24 }",
+              "then": "pocakaj_24",
+              "x-base44": {
+                "title": "Zamik 24 h"
+              }
+            },
+            {
+              "when": "${ .plan.hours == 72 }",
+              "then": "pocakaj_72",
+              "x-base44": {
+                "title": "Zamik 72 h"
+              }
+            },
+            {
+              "when": "${ true }",
+              "then": "end"
+            }
+          ],
+          "x-base44": {
+            "title": "Izberi dogovorjeni zamik"
+          }
+        }
+      },
+      {
+        "pocakaj_2": {
+          "wait": "PT2H",
+          "then": "pripravi",
+          "x-base44": {
+            "title": "Po\u010dakaj dve uri"
+          }
+        }
+      },
+      {
+        "pocakaj_24": {
+          "wait": "P1D",
+          "then": "pripravi",
+          "x-base44": {
+            "title": "Po\u010dakaj en dan"
+          }
+        }
+      },
+      {
+        "pocakaj_72": {
+          "wait": "P3D",
+          "then": "pripravi",
+          "x-base44": {
+            "title": "Po\u010dakaj tri dni"
+          }
+        }
+      },
+      {
+        "pripravi": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "reviewAfterService",
+            "args": {
+              "lead_id": "${ .trigger.entity_id }",
+              "action": "finish",
+              "business_id": "${ .plan.business_id }",
+              "hours": "${ .plan.hours }",
+              "due": "${ .plan.due }",
+              "revision": "${ .plan.revision }"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Ponovno preveri in pripravi pro\u0161njo"
+          }
         }
       }
     ]
-  },
-  "x-base44-migrated-from-automation": {
-    "legacy_payload_function": "onLeadStatusChange"
   }
 }
