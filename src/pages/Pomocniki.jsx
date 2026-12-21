@@ -8,7 +8,7 @@ import { useBusiness } from "@/lib/business-context";
 import { hasModule } from "@/lib/entitlements";
 import { featureOn } from "@/lib/features";
 import { cnt, W } from "@/lib/crm";
-import { Button } from "@/components/ui/button";
+
 import { Inbox, MessageSquare, Star, FileSignature, FileText, ArrowRight, Plus, Check } from "lucide-react";
 import { TONES, StatusPill } from "@/components/pomocniki/HelperKit";
 
@@ -75,7 +75,7 @@ export default function Pomocniki() {
       now: !mailOn ? "Povežite svoj e-poštni predal — samo e-naslov in geslo." : waitingReplies ? `Na vašo potrditev čaka: ${cnt(waitingReplies, ["odgovor", "odgovora", "odgovori", "odgovorov"])}.` : `Bere predal ${business?.imap_user || ""}. Trenutno nič ne čaka.`,
       cta: !mailOn ? "Poveži e-pošto" : waitingReplies ? "Preglej odgovore" : "Odpri stranke", to: !mailOn ? "/nastavitve?tab=integracije" : "/stranke?tab=odgovori" },
     { show: on("chat") && hasModule(business, "pillar_chatbot"), icon: MessageSquare, tone: "orange", title: "Spletni klepet", desc: "Na vaši spletni strani odgovarja obiskovalcem, tudi ponoči.",
-      ok: learned && installed, statusLabel: learned && installed ? "Deluje" : "Nastavite v 5 minutah", steps: [learned, installed], attention: chatWaiting > 0,
+      ok: learned && installed, statusLabel: learned && installed ? "Pogovori evidentirani" : "Nastavite v 5 minutah", steps: [learned, installed], attention: chatWaiting > 0,
       now: !learned ? "Najprej naj prebere vašo spletno stran." : !installed ? "Preizkusite ga in ga dajte na svojo stran." : chatWaiting ? `Na vas čaka: ${cnt(chatWaiting, W.pogovor)}.` : real.length ? `Doslej: ${cnt(real.length, W.pogovor)}.` : "Čaka na prvega obiskovalca.",
       cta: learned && installed ? "Odpri pogovore" : learned ? "Nadaljuj nastavitev" : "Nastavi klepet", to: "/klepet" },
     { show: on("reviews") && hasModule(business, "pillar_reviews"), icon: Star, tone: "amber", title: "Google ocene", desc: "Po opravljenem delu stranko vljudno prosi za oceno.",
@@ -107,7 +107,7 @@ export default function Pomocniki() {
           <h1>Moduli BIRO 2</h1>
           <p className="text-muted-foreground mt-1">Po trenutnih nastavitvah je pripravljenih {working} od {cards.length} prikazanih modulov.</p>
         </div>
-        <Link to="/nastavitve?tab=pomocniki"><Button variant="outline" className="gap-2"><Plus className="w-4 h-4" />{hidden ? "Dodaj pomočnika" : "Izberi pomočnike"}</Button></Link>
+        <Link to="/nastavitve?tab=pomocniki" className="inline-flex items-center gap-2 rounded-xl border bg-card px-4 py-2 text-sm font-medium hover:bg-muted"><Plus className="w-4 h-4" />{hidden ? "Dodaj modul" : "Izberi module"}</Link>
       </div>
       <BiroSetup key={bid} initial={business || {}} />
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
