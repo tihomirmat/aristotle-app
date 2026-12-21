@@ -1,3 +1,4 @@
+import { uploadForProcessing } from "@/lib/private-files";
 import React, { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,7 @@ export default function CustomerImportModal({ open, onOpenChange }) {
     if (!file) return;
     setLoading(true);
     setResult(null);
-    const { file_url } = await base44.integrations.Core.UploadFile({ file });
+    const { file_url } = await uploadForProcessing(file);
     const extracted = await base44.integrations.Core.ExtractDataFromUploadedFile({
       file_url,
       json_schema: {
