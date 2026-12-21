@@ -130,7 +130,7 @@ export default function MailboxCard({ business }) {
                   <p className="text-sm font-medium mt-1">{business.smtp_from_name ? `${business.smtp_from_name} · ` : ""}{business.smtp_from_email}</p>
                   <p className="text-xs text-muted-foreground mt-1">{business.email_last_health_check_status === "error" ? <span className="text-red-600">{business.email_last_health_check_error}</span> : "Odgovori gredo z vašega naslova."}</p>
                 </>
-              ) : <p className="text-sm text-amber-700 mt-1">Ni nastavljeno — pošilja AI Aristotle v vašem imenu</p>}
+              ) : <p className="text-sm text-amber-700 mt-1">Za pošiljanje povežite svoj predal SMTP.</p>}
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
