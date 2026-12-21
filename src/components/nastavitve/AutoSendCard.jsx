@@ -11,7 +11,7 @@ const TYPES = [
   { key: "web_form_lead", label: "Odgovor na povpraševanje z obrazca", hint: "Obrazec na vaši spletni strani." },
   { key: "chatbot_handoff", label: "Odgovor po spletnem klepetu", hint: "Ko obiskovalec v klepetu pusti kontakt." },
   { key: "booking_proposal", label: "Predlog terminov", hint: "Prosti termini iz vašega koledarja." },
-  { key: "review_request", label: "Prošnja za Google oceno", hint: "Ko stranko premaknete v fazo Stranka." },
+
   { key: "reactivation", label: "Vabilo stari stranki", hint: "Posamično vabilo iz strani stranke." },
 ];
 
@@ -38,6 +38,7 @@ export default function AutoSendCard({ business, isTrialing }) {
             <p className="text-sm text-muted-foreground mt-0.5">Privzeto vsak odgovor počaka na vas (Stranke → Čaka na vaš odgovor). Za vrste, ki jim zaupate, vklopite samodejno pošiljanje. AI pošlje sam samo sporočila, ki jih oceni kot dobra (7/10 ali več); ostala vseeno počakajo na vas.</p>
           </div>
         </div>
+        <a href="/ocene" className="block my-3 text-sm text-primary underline">Google ocene · nastavite čas in pregled prošnje</a>
         {isTrialing && <p className="mt-4 text-xs rounded-lg bg-muted px-3 py-2 flex items-center gap-1.5"><Info className="w-3.5 h-3.5 shrink-0" />Samodejno pošiljanje je na voljo po aktivaciji naročnine. Med preizkusom vse počaka na vašo odobritev.</p>}
         <div className="mt-4 divide-y border rounded-xl">
           {TYPES.map((t) => (
