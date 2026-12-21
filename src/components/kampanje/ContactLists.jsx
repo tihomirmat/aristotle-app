@@ -1,3 +1,4 @@
+import { uploadForProcessing } from "@/lib/private-files";
 import React, { useMemo, useRef, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
@@ -68,7 +69,7 @@ function ImportDialog({ business, open, onOpenChange, onDone }) {
     setBusy(true);
     try {
       let payload = { business_id: business.id, name: name.trim() || (file?.name || "Seznam naslovov").replace(/\.(xlsx|xls|csv|txt)$/i, ""), file_name: file?.name || "" };
-      if (file) { const { file_url } = await base44.integrations.Core.UploadFile({ file }); payload.file_url = file_url; }
+      if (file) { const { file_url } = await uploadForProcessing(file); payload.file_url = file_url; }
       else payload.text = text;
       const res = await importContacts(payload);
       const d = res?.data ?? res;
