@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Plus, Loader2, AlertTriangle, Sun, CalendarDays, CalendarClock, CheckCircle2, PartyPopper } from "lucide-react";
 import TaskRow from "@/components/crm/TaskRow";
 import { TaskDialog } from "@/components/crm/CrmDialogs";
-import { taskBucket, TASK_TYPES } from "@/lib/crm";
+import { taskList } from "@/lib/taskList";
+import { TASK_TYPES } from "@/lib/crm";
 
 const BUCKETS = [
   { key: "overdue", label: "Zamuja", icon: AlertTriangle, cls: "text-red-600" },
@@ -24,18 +25,21 @@ export default function Opravila() {
   const [typeFilter, setTypeFilter] = useState("all");
   const [showDone, setShowDone] = useState(false);
 
-  const { data: tasks = [], isLoading } = useQuery({ queryKey: ["tasks", bid, "all"], queryFn: () => base44.entities.Task.filter({ business_id: bid }), enabled: !!bid });
+  const { data: tasks = [], isLoading, isError, refetch } = useQuery({ queryKey: ["tasks", bid, "all"], queryFn: () => base44.entities.Task.filter({ business_id: bid }), enabled: !!bid });
   const { data: leads = [] } = useQuery({ queryKey: ["leads", bid], queryFn: () => base44.entities.Lead.filter({ business_id: bid }), enabled: !!bid });
   const { data: companies = [] } = useQuery({ queryKey: ["companies", bid], queryFn: () => base44.entities.Company.filter({ business_id: bid }), enabled: !!bid });
   const leadsById = useMemo(() => Object.fromEntries(leads.map((l) => [l.id, l])), [leads]);
   const compById = useMemo(() => Object.fromEntries(companies.map((c) => [c.id, c])), [companies]);
 
-  const open = tasks.filter((t) => t.status === "open" && (typeFilter === "all" || t.type === typeFilter));
-  const grouped = BUCKETS.map((b) => ({ ...b, items: open.filter((t) => taskBucket(t) === b.key).sort((a, c) => new Date(a.due_at || "2999") - new Date(c.due_at || "2999") || (a.priority === "high" ? -1 : 1)) }));
-  const done = tasks.filter((t) => t.status === "done" && t.done_at && Date.now() - new Date(t.done_at) < 14 * 86400000).sort((a, b) => new Date(b.done_at) - new Date(a.done_at));
+  const { open, groups, done } = taskList(tasks, typeFilter);
+  const grouped = BUCKETS.map(b => ({ ...b, items: groups[b.key] }));
   const counts = { overdue: grouped[0].items.length, today: grouped[1].items.length };
   const edit = (t) => { setEditTask(t); setDlg(true); };
 
+  if (isError || !bid) return <div role="alert" className="card-elevated p-6 space-y-3">
+    <h1>Opravila</h1><p>Opravil ni bilo mogoče naložiti.</p>
+    {bid && <Button onClick={() => refetch()}>Poskusi znova</Button>}
+  </div>;
   if (isLoading) return <div className="flex justify-center py-20"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>;
   return (
     <div className="space-y-5">
@@ -61,8 +65,9 @@ export default function Opravila() {
       {open.length === 0 ? (
         <div className="card-elevated p-10 text-center">
           <PartyPopper className="w-12 h-12 mx-auto text-primary/60" />
-          <h2 className="text-xl mt-4">Vse je opravljeno</h2>
-          <p className="text-muted-foreground mt-2">Ni odprtih opravil. Novo dodate z gumbom zgoraj ali na strani stranke.</p>
+          <h2 className="text-xl mt-4">{typeFilter === "all" ? "Vse je opravljeno" : "Ni odprtih opravil te vrste"}</h2>
+          {typeFilter === "all" ? <p className="text-muted-foreground mt-2">Novo opravilo dodate z gumbom zgoraj ali na strani stranke.</p> :
+            <Button className="mt-3" variant="outline" onClick={() => setTypeFilter("all")}>Pokaži vse vrste</Button>}
         </div>
       ) : grouped.filter((g) => g.items.length).map((g) => (
         <div key={g.key} className="card-elevated overflow-hidden">
@@ -78,7 +83,7 @@ export default function Opravila() {
         </div>
       )}
 
-      <TaskDialog open={dlg} onOpenChange={setDlg} task={editTask} leads={[...leads].sort((a, b) => a.name.localeCompare(b.name))} companies={companies} />
+      <TaskDialog open={dlg} onOpenChange={setDlg} task={editTask} leads={[...leads].sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "sl"))} companies={companies} />
     </div>
   );
 }
