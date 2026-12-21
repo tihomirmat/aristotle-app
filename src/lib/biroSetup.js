@@ -1,4 +1,5 @@
 // Dovoljena so samo polja profila in izbira prikazanih pomočnikov.
+/** @type {Array<[string, string, string, number]>} */
 export const questions = [
   ["name","Ime podjetja","Kako naj se vaše podjetje predstavi strankam?",120],
   ["industry","Dejavnost","S čim se ukvarjate?",120],
