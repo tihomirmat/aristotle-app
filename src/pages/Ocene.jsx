@@ -66,9 +66,7 @@ export default function Ocene() {
   const hasLink = validReviewLink(business?.google_review_link);
   const auto = business?.review_requests_enabled === true;
   const delay = reviewDelay(business || {});
-  const canSend = hasLink && business?.subscription_status === "active" && business?.pillar_reviews && business?.email_provider === "smtp" && business?.smtp_user && business?.smtp_host && !business?.is_demo;
-  const sendAuto = !!(auto && canSend && business.auto_send?.review_request && business.auto_send?.review_opt_in_v2);
-  const mode = !auto ? "manual" : sendAuto ? "send" : "draft";
+  const mode = auto ? "draft" : "manual";
   const reqs = drafts.filter((d) => d.pillar === "review_request").sort((a, b) => new Date(b.created_date || 0) - new Date(a.created_date || 0));
   const sent = reqs.filter((d) => d.status === "sent").length;
   const pending = reqs.filter((d) => d.status === "pending" || d.status === "flagged_for_review").length;
@@ -121,9 +119,8 @@ export default function Ocene() {
     </div>
   );
   const chooseMode = (next) => {
-    if (saving || mode === next || (next === "send" && !canSend)) return;
-    if (next === "send" && !window.confirm("Naj BIRO 2 po izbranem zamiku pošlje prošnjo brez dodatne potrditve? To velja samo za prihodnje premike v fazo Stranka ob soglasju za e-pošto.")) return;
-    return save({review_requests_enabled: next !== "manual", auto_send: {...(business.auto_send || {}), review_request: next === "send", review_opt_in_v2: next === "send"}}, "Način priprave prošenj je shranjen.");
+    if (saving || mode === next) return;
+    return save({review_requests_enabled: next === "draft"}, "Način priprave prošenj je shranjen.");
   };
   const AutoSwitch = (
     <fieldset className="space-y-2" disabled={saving}>
@@ -131,9 +128,9 @@ export default function Ocene() {
       {[
         ["manual","Izberem stranko sam","Prošnjo pripravite, ko jo potrebujete."],
         ["draft","Najprej pregledam","Po izbranem zamiku vas čaka osnutek. Vi odločite, ali ga pošljete."],
-        ["send","Pošlji samodejno",canSend ? "Samo za nove zaključke po vklopu. Sporočilo gre iz vašega predala SMTP." : "Potrebujete aktivno naročnino, modul za ocene in povezan predal SMTP."]
+
       ].map(([key,title,desc]) => <label key={key} className={`flex gap-3 p-4 rounded-xl border cursor-pointer ${mode === key ? "bg-accent/40 border-primary" : ""}`}>
-        <input type="radio" name="reviewMode" className="accent-primary mt-1 self-start" checked={mode===key} disabled={key==="send" && !canSend} onChange={()=>chooseMode(key)}/>
+        <input type="radio" name="reviewMode" className="accent-primary mt-1 self-start" checked={mode===key} onChange={()=>chooseMode(key)}/>
         <span><strong className="block text-sm">{title}</strong><span className="text-sm text-muted-foreground">{desc}</span></span>
       </label>)}
       <p className="text-xs text-muted-foreground">Samo ob soglasju za e-pošto. Po poslani prošnji počakamo vsaj 60 dni. Sprememba podatkov stranke med čakanjem zaustavi postopek.</p>
@@ -145,7 +142,7 @@ export default function Ocene() {
   return (
     <div className="space-y-6">
       <HelperHeader icon={Star} tone="amber" title="Google ocene" subtitle="Po opravljenem delu stranko vljudno prosi za oceno na Googlu. Več ocen pomeni več novih strank."
-        ok={hasLink} statusLabel={!hasLink ? "Dodajte povezavo" : mode === "manual" ? "Ročno" : (sendAuto ? "Samodejno pošiljanje" : "Osnutek za pregled") + " · " + delay + " h"}>
+        ok={hasLink} statusLabel={!hasLink ? "Dodajte povezavo" : mode === "manual" ? "Ročno" : "Osnutek za pregled" + " · " + delay + " h"}>
         {hasLink && <PillTabs value={tab} onChange={setTab} tabs={[{ key: "work", label: "Prošnje", icon: Star, badge: pending }, { key: "settings", label: "Nastavitve", icon: Settings2 }]} />}
       </HelperHeader>
 
@@ -170,9 +167,9 @@ export default function Ocene() {
                 </StepCard>
               )}
               {step === "done" && (
-                <StepCard n={3} total={3} title="Tako deluje" text={sendAuto ? "Pošiljanje brez dodatne potrditve je vključeno." : "Vsako prošnjo pred pošiljanjem potrdite."} onBack={() => setStep("when")}>
+                <StepCard n={3} total={3} title="Tako deluje" text="Vsako prošnjo pred pošiljanjem potrdite." onBack={() => setStep("when")}>
                   <ol className="space-y-3 max-w-2xl">
-                    {["Delo je opravljeno — stranko v Strankah premaknete v »Stranka«.", auto ? "Po izbranem zamiku se pripravi prošnja." : "Na zavihku Prošnje izberite prejemnika.", sendAuto ? "Če so vsi pogoji še izpolnjeni, jo BIRO 2 pošlje sam." : "Preglejte besedilo in izberite Pošlji."].map((t, i) => <li key={i} className="flex gap-3 items-start"><span className="w-7 h-7 rounded-full bg-primary text-white text-sm font-bold flex items-center justify-center shrink-0">{i + 1}</span><span className="pt-0.5">{t}</span></li>)}
+                    {["Delo je opravljeno — stranko v Strankah premaknete v »Stranka«.", auto ? "Po izbranem zamiku se pripravi prošnja." : "Na zavihku Prošnje izberite prejemnika.", "Preglejte besedilo in izberite Pošlji."].map((t, i) => <li key={i} className="flex gap-3 items-start"><span className="w-7 h-7 rounded-full bg-primary text-white text-sm font-bold flex items-center justify-center shrink-0">{i + 1}</span><span className="pt-0.5">{t}</span></li>)}
                   </ol>
                   {!linkInput.trim() && <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3 mt-5 max-w-2xl">Manjka še povezava do ocen (korak 1).</p>}
                 </StepCard>
@@ -199,7 +196,7 @@ export default function Ocene() {
           <div className="grid xl:grid-cols-2 gap-6 items-start">
             <div className="card-elevated p-6">
               <h2 className="!text-lg">Koga lahko prosite za oceno</h2>
-              <p className="text-sm text-muted-foreground mt-1 mb-4">Stranke s soglasjem za e-pošto, brez odprte prošnje in brez poslane prošnje v zadnjih 60 dneh.</p>
+              <p className="text-sm text-muted-foreground mt-1 mb-4">Stranke s soglasjem za e-pošto, brez odprte prošnje za oceno in brez poslane prošnje v zadnjih 60 dneh.</p>
               {toAsk.length === 0 ? <Empty icon={UserRound} title="Trenutno nikogar" text="Ko stranko v Strankah premaknete v »Stranka«, se pojavi tukaj." /> : (
                 <div className="divide-y">
                   {toAsk.slice(0, 12).map((l) => (
