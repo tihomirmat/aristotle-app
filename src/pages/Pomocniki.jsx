@@ -109,6 +109,10 @@ export default function Pomocniki() {
         </div>
         <Link to="/nastavitve?tab=pomocniki" className="inline-flex items-center gap-2 rounded-xl border bg-card px-4 py-2 text-sm font-medium hover:bg-muted"><Plus className="w-4 h-4" />{hidden ? "Dodaj modul" : "Izberi module"}</Link>
       </div>
+      <Link to="/zacetek" className="card-elevated card-hover p-4 flex gap-4 items-center justify-between">
+        <div><h2 className="!text-base">Hitri začetek</h2><p className="text-sm mt-1 text-muted-foreground">Preizkusite orodja brez vpisa v CRM ali pošiljanja strankam.</p></div>
+        <ArrowRight size={18} />
+      </Link>
       <BiroSetup key={bid} initial={business || {}} />
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <a href="https://app.spletnost.si" target="_blank" rel="noopener noreferrer" className="card-elevated card-hover p-4">
