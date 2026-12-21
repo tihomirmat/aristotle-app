@@ -2,6 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import nodemailer from 'npm:nodemailer@6.9.9';
 import { imapConnect, findSentBox } from '../../shared/imap.js'; // kopija v Poslano (imapflow v Deno obvisi)
 import { htmlToText, emailifyHtml, hasHtml } from '../../shared/campaignMail.js'; // oblikovano besedilo + podpis predala (2026-11-11b)
+import { reviewIssue } from '../../shared/reviewRules.js';
 import { openMailbox } from '../../shared/secretBox.js';
 
 const VERSION = 'send-approved-2026-12-21-smtp';
@@ -139,6 +140,17 @@ Deno.serve(async (req) => {
       if (remaining <= 0) {
         await base44.asServiceRole.entities.DraftMessage.update(draftId, { status: 'failed', reviewer_notes: 'Dosegli ste mejo poslanih sporočil v preizkusu (20). Aktivirajte naročnino za nadaljevanje.' });
         return Response.json({ skipped: true, reason: 'trial_sends_exhausted', code: 'TRIAL_SENDS_EXHAUSTED', error: 'Dosegli ste mejo poslanih sporočil v preizkusu (20). Aktivirajte naročnino za nadaljevanje.' }, { status: 402 });
+      }
+    }
+
+    if (draft.pillar === 'review_request') {
+      const problem = reviewIssue(business, lead) || (!String(draft.body || '').includes(business.google_review_link) ? 'Preverite povezavo do ocen v osnutku.' : '');
+      const previous = await base44.asServiceRole.entities.DraftMessage.filter({ business_id: business.id, lead_id: lead.id, pillar:'review_request', status:'sent' }, '-sent_at', 1);
+      const recent = previous.some(d => Date.parse(d.sent_at || d.created_date) > Date.now() - 60 * 86400000);
+      if (problem || recent) {
+        const reason = problem || 'Prošnja je bila poslana v zadnjih 60 dneh.';
+        await base44.asServiceRole.entities.DraftMessage.update(draftId,{status:'skipped', reviewer_notes:reason});
+        return Response.json({skipped:true,reason});
       }
     }
 
