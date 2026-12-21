@@ -1,4 +1,6 @@
 import React from "react";
+import BiroSetup from "@/components/BiroSetup";
+import { validReviewLink } from "../../base44/shared/reviewRules.js";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
@@ -50,17 +52,21 @@ export default function Pomocniki() {
   const { data: templates = [] } = useQuery(q("offer-templates", () => base44.entities.OfferTemplate.filter({ business_id: bid }), on("offers")));
   const { data: offers = [] } = useQuery(q("offer-generations", () => base44.entities.OfferGeneration.filter({ business_id: bid }, "-created_date", 50), on("offers")));
   const { data: invoices = [] } = useQuery(q("invoices", () => base44.entities.Invoice.filter({ business_id: bid }), on("invoices")));
+  const { data: senders = [] } = useQuery(q("biro-mailboxes", () => base44.entities.SendingMailbox.filter({business_id:bid}), on("campaigns") && hasModule(business,"pillar_reactivation")));
 
   const waitingReplies = drafts.filter((d) => d.status === "pending").length;
-  const mailOn = !!business?.imap_enabled;
+  const mailOn = !!(business?.imap_enabled && business?.email_provider === "smtp" && business?.smtp_host && business?.smtp_user);
   const real = convs.filter((c) => c.visitor_id !== "lastnik_preizkus");
   const chatWaiting = real.filter((c) => c.escalated && c.status !== "resolved").length;
   const learned = docs.length > 0; const installed = !!business?.chat_installed_url || real.length > 0;
   const reviewSent = drafts.filter((d) => d.pillar === "review_request" && d.status === "sent").length;
-  const hasLink = !!business?.google_review_link;
+  const hasLink = validReviewLink(business?.google_review_link);
+  const calendar = !!business?.google_calendar_connected;
+  const digest = !!business?.daily_digest_enabled;
+  const autoReview = !!business?.review_requests_enabled;
   const goodOffers = offers.filter((o) => o.status !== "failed" && (o.output_markdown || o.output_pdf_url));
   const invWaiting = invoices.filter((i) => i.status === "captured").length;
-  const accOn = !!business?.accountant_email && !!business?.invoice_enabled;
+  const accOn = !!(business?.invoice_enabled && business?.accountant_email);
 
   const cards = [
     { show: true, wide: true, icon: Inbox, tone: "blue", title: "Odgovori na povpraševanja", desc: "V vaši pošti najde povpraševanja in pripravi odgovor. Vi ga preberete in pošljete.",
@@ -72,7 +78,7 @@ export default function Pomocniki() {
       now: !learned ? "Najprej naj prebere vašo spletno stran." : !installed ? "Preizkusite ga in ga dajte na svojo stran." : chatWaiting ? `Na vas čaka: ${cnt(chatWaiting, W.pogovor)}.` : real.length ? `Doslej: ${cnt(real.length, W.pogovor)}.` : "Čaka na prvega obiskovalca.",
       cta: learned && installed ? "Odpri pogovore" : learned ? "Nadaljuj nastavitev" : "Nastavi klepet", to: "/klepet" },
     { show: on("reviews") && hasModule(business, "pillar_reviews"), icon: Star, tone: "amber", title: "Google ocene", desc: "Po opravljenem delu stranko vljudno prosi za oceno.",
-      ok: hasLink, statusLabel: hasLink ? "Deluje" : "Nastavite v 2 minutah", steps: [hasLink],
+      ok: hasLink, statusLabel: hasLink ? autoReview ? "Osnutek po " + (business?.review_request_delay_hours || 24) + " h" : "Ročna priprava" : "Dodajte povezavo", steps: [hasLink],
       now: !hasLink ? "Prilepite povezavo do svojih Google ocen." : `Poslane prošnje: ${reviewSent}.`, cta: hasLink ? "Odpri ocene" : "Nastavi ocene", to: "/ocene" },
     { show: on("offers") && hasModule(business, "pillar_offers"), icon: FileSignature, tone: "violet", title: "Ponudbe", desc: "Ponudbo pripravi po vašem vzorcu v nekaj minutah.",
       ok: templates.length > 0 || goodOffers.length > 0, statusLabel: templates.length > 0 || goodOffers.length > 0 ? "Pripravljeno" : "Dodajte prvo ponudbo", steps: [templates.length > 0, goodOffers.length > 0],
@@ -80,6 +86,14 @@ export default function Pomocniki() {
     { show: on("invoices"), icon: FileText, tone: "green", title: "Računi za računovodjo", desc: "Prejete račune zbere in jih enkrat na mesec pošlje računovodji.",
       ok: accOn, statusLabel: accOn ? "Deluje" : "Vpišite računovodjo", steps: [mailOn || invoices.length > 0, accOn],
       now: !accOn ? "Vpišite e-naslov računovodje, da gredo računi k njemu sami." : invWaiting ? `Na pošiljanje čaka: ${cnt(invWaiting, W.racun)}.` : "Trenutno nič ne čaka.", cta: accOn ? "Odpri račune" : "Nastavi račune", to: "/racuni" },
+    { show: true, icon: Check, tone:"green", title:"Termini", desc:"V koledarju preglejte termine ali povežite predloge z razpoložljivostjo.",
+      ok:calendar, statusLabel:calendar ? "Koledar povezan":"Brez povezave", now:calendar?"Preverite dogovorjene termine.":"Za predloge prostih terminov povežite Google Koledar.", cta:calendar?"Odpri termine":"Poveži koledar", to:calendar?"/termini":"/nastavitve?tab=termini" },
+    { show: on("campaigns") && hasModule(business,"pillar_reactivation"), icon:Inbox, tone:"orange", title:"E-poštne kampanje", desc:"Pripravite seznam, predal in zaporedje sporočil.",
+      ok:senders.some(m=>m.status==="ok" && !m.is_demo), statusLabel:senders.some(m=>m.status==="ok" && !m.is_demo) ? "Predal povezan":"Preverite predal", now:"Kampanje uporabljajo ločene poštne predale.", cta:"Odpri kampanje", to:"/kampanje" },
+    { show: hasModule(business,"pillar_assistant"), icon:MessageSquare, tone:"violet", title:"Poslovni asistent",desc:"Vprašajte za pregled dneva, nalog in strank.",
+      ok:true, statusLabel:"Na voljo", now:"Pregled pripravite na zahtevo.", cta:"Vprašaj asistenta",to:"/asistent" },
+    { show: hasModule(business,"pillar_digest"), icon:FileText,tone:"blue",title:"Jutranji povzetek",desc:"Dnevni pregled povpraševanj in opravil po e-pošti.",
+      ok:digest,statusLabel:digest?"Vključen":"Izključen",now:digest?"Izbrana ura prejema je "+(business?.daily_digest_hour ?? 8)+".00.":"Vklopite povzetek in izberite uro.",cta:"Nastavitve povzetka",to:"/nastavitve?tab=integracije" },
   ].filter((c) => c.show);
   const working = cards.filter((c) => c.ok).length;
   const firstTodo = cards.some((c) => c.attention) ? null : cards.find((c) => !c.ok);
@@ -89,11 +103,20 @@ export default function Pomocniki() {
     <div className="space-y-6">
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
-          <h1>Pomočniki</h1>
-          <p className="text-muted-foreground mt-1">Vsak opravi eno delo namesto vas. {working === cards.length ? "Vsi delujejo." : `Deluje ${working} od ${cards.length} — pri ostalih piše, kaj še manjka.`}</p>
+          <h1>Moduli BIRO 2</h1>
+          <p className="text-muted-foreground mt-1">Po trenutnih nastavitvah je pripravljenih {working} od {cards.length} prikazanih modulov.</p>
         </div>
         <Link to="/nastavitve?tab=pomocniki"><Button variant="outline" className="gap-2"><Plus className="w-4 h-4" />{hidden ? "Dodaj pomočnika" : "Izberi pomočnike"}</Button></Link>
       </div>
+      <BiroSetup key={bid} initial={business || {}} />
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <a href="https://app.spletnost.si" target="_blank" rel="noopener noreferrer" className="card-elevated card-hover p-4">
+          <h2 className="!text-base">DIGI CRM ↗</h2><p className="text-sm mt-1 text-muted-foreground">Odpri ločeno evidenco prodaje. Stiki se ne prenašajo samodejno.</p>
+        </a>
+        <Link to="/stranke" className="card-elevated card-hover p-4"><h2 className="!text-base">Stranke BIRO 2</h2><p className="text-sm mt-1 text-muted-foreground">Povpraševanja, odgovori in zaključeno delo za Google ocene.</p></Link>
+        <Link to="/opravila" className="card-elevated card-hover p-4"><h2 className="!text-base">Opravila</h2><p className="text-sm mt-1 text-muted-foreground">Kaj je treba narediti in do kdaj.</p></Link>
+        <Link to="/nastavitve?tab=podatki" className="card-elevated card-hover p-4"><h2 className="!text-base">Vaši podatki</h2><p className="text-sm mt-1 text-muted-foreground">Izvoz in mesečne kopije.</p></Link>
+      </section>
       <div className="grid xl:grid-cols-2 gap-4">{cards.map((c) => <HelperCard key={c.title} {...c} first={c.title === firstTodo?.title} />)}</div>
     </div>
   );
