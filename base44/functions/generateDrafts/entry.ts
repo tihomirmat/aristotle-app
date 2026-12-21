@@ -1,5 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
+import { makeReview } from '../../shared/reviewRules.js';
+
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
@@ -21,6 +23,9 @@ Deno.serve(async (req) => {
     const leads = await base44.entities.Lead.filter({ id: lead_id });
     const lead = leads[0];
     if (!lead) return Response.json({ error: 'Stranka ni najdena' }, { status: 404 });
+
+    if (lead.business_id !== business.id) return Response.json({error:'Stranka ne pripada temu podjetju.'},{status:403});
+    if (pillar === 'review_request') return Response.json(await makeReview(base44.asServiceRole.entities, business, lead));
 
     const PILLAR_PROMPTS = {
       reactivation: `Napiši kratko prijazno e-poštno sporočilo za reaktivacijo stranke, ki že dlje časa ni obiskala podjetja.
