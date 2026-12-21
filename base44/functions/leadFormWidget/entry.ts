@@ -132,7 +132,7 @@ Deno.serve(async (req) => {
   js += "      if (consentEl && !consentEl.checked) { errEl.textContent = 'Za pošiljanje potrdite soglasje.'; errEl.style.display = 'block'; return; }\n";
   js += "      var btn = document.getElementById('alf-submit');\n";
   js += "      btn.disabled = true; btn.textContent = '...';\n";
-  js += "      var payload = { business_id: businessId, name: nameVal, email: emailVal, source: 'form', consent_email: consentEl ? consentEl.checked : true };\n";
+  js += "      var payload = { business_id: businessId, name: nameVal, email: emailVal, source: 'form', consent_email: consentEl ? consentEl.checked : false };\n";
   js += "      if (phoneEl) payload.phone = phoneEl.value.trim();\n";
   js += "      var msgParts = [];\n";
   js += "      if (serviceEl && serviceEl.value) msgParts.push('Storitev: ' + serviceEl.value);\n";
