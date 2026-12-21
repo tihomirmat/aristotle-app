@@ -30,10 +30,12 @@ const SECRET = /(pass|password|token|secret|_key|api_key|encrypted|refresh|acces
 const SKIP = new Set(['created_by_id', 'is_sample']);
 
 function clean(rec) {
-  const out = {};
+  if (Array.isArray(rec)) return rec.map(clean);
+  if (!rec || typeof rec !== 'object') return rec;
+  const out = Object.create(null);
   for (const [k, v] of Object.entries(rec || {})) {
     if (SECRET.test(k) || SKIP.has(k)) continue;
-    out[k] = v;
+    out[k] = clean(v);
   }
   return out;
 }
@@ -41,6 +43,7 @@ function clean(rec) {
 function cell(v) {
   if (v === null || v === undefined) return '';
   let s = typeof v === 'object' ? JSON.stringify(v) : String(v);
+  if (typeof v === 'string' && /^[\s\u0000-\u001f]*[=+@-]/.test(s)) s = "'" + s;
   if (s.length > 30000) s = s.slice(0, 30000) + ' …(skrajšano, celotno v podatki.json)';
   return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
@@ -51,7 +54,7 @@ function toCsv(rows) {
   for (const r of rows) for (const k of Object.keys(r)) if (!keys.includes(k)) keys.push(k);
   const first = ['id', 'name', 'email', 'phone', 'status', 'created_date'].filter((k) => keys.includes(k));
   const ordered = [...first, ...keys.filter((k) => !first.includes(k))];
-  return '﻿' + [ordered.join(';'), ...rows.map((r) => ordered.map((k) => cell(r[k])).join(';'))].join('\r\n');
+  return '﻿' + [ordered.map(cell).join(';'), ...rows.map((r) => ordered.map((k) => cell(r[k])).join(';'))].join('\r\n');
 }
 
 const README = (b, date, counts) => `Varnostna kopija podatkov — ${b.name}
@@ -74,8 +77,16 @@ async function buildExport(sr, core, business, trigger) {
   const all = { podjetje: clean(business) };
   const counts = {};
   for (const [file, ent] of ENTITIES) {
-    let rows = [];
-    try { rows = (await allRecords(sr[ent], { business_id: business.id })).map(clean); } catch { rows = []; }
+    let rows;
+    try {
+      rows = await allRecords(sr[ent], { business_id: business.id });
+    } catch {
+      throw new Error('Izvoz ni dokončan. Podatkov za ' + file + ' ni bilo mogoče prebrati. Poskusite znova.');
+    }
+    if (rows.length >= 50000 && (await sr[ent].filter({ business_id: business.id }, '-created_date', 1, rows.length)).length) {
+      throw new Error('Izvoz ni dokončan. Število zapisov za ' + file + ' presega omejitev 50.000.');
+    }
+    rows = rows.map(clean);
     counts[file] = rows.length;
     all[file] = rows;
     zip.file(`${file}.csv`, toCsv(rows));
