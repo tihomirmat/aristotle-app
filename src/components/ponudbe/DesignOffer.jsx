@@ -12,6 +12,8 @@ import { toast } from "sonner";
 import { offerDesign } from "@/functions/offerDesign";
 import { fnError } from "@/lib/fn-error";
 import OfferPreview from "@/components/ponudbe/OfferPreview";
+import OfferCosts from "@/components/ponudbe/OfferCosts";
+import { designPrice, withDesignPrice, readPrice } from "@/lib/offerCosts";
 
 const RULES_EXAMPLE = "Primer:\nSpletna stran do 5 podstrani: 1.200 €\nVsaka dodatna podstran: 90 €\nSpletna trgovina do 50 izdelkov: 2.400 €; nad 50 izdelkov: 3.200 €\nVzdrževanje: 60 €/mesec\nPravilo: za stranke izven Slovenije dodaj angleško različico (+400 €).";
 
@@ -79,6 +81,13 @@ export default function DesignOffer({ business, template, templates = [], onChoo
             <Textarea className="mt-1.5 h-20" value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="Npr. 10 % popusta, rok izvedbe 30 dni, brez vzdrževanja." />
           </div>
 
+          <OfferCosts key={business.id} price={designPrice(extra)} disabled={busy} onApply={cents=>{
+            const next = withDesignPrice(extra,cents);
+            if (next.length>3000) return false;
+            setExtra(next);
+            setResult(null);
+            return true;
+          }}/>
           <div className="rounded-xl border">
             <button type="button" onClick={() => setRulesOpen((v) => !v)} className="w-full flex items-center gap-2 px-4 py-3 text-left">
               <ListChecks className="w-4 h-4 text-primary" /><span className="font-semibold text-sm flex-1">Cenik in pravila</span>
@@ -118,6 +127,8 @@ export default function DesignOffer({ business, template, templates = [], onChoo
                 <a href={result.output_pdf_url} target="_blank" rel="noreferrer"><Button size="lg" className="btn-brand gap-2"><FileDown className="w-4 h-4" />Odpri PDF</Button></a>
                 <Button size="lg" variant="outline" className="gap-2" onClick={() => document.getElementById("offer-extra-hint")?.scrollIntoView({ behavior: "smooth" })}><Pencil className="w-4 h-4" />Spremeni</Button>
               </div>
+              {designPrice(extra) && Math.round(Number(result.amount)*100)!==readPrice(designPrice(extra)) &&
+                <p role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Znesek v dokumentu se razlikuje od izračuna ali ga ni mogoče potrditi. Pred pošiljanjem preverite ceno brez DDV v PDF.</p>}
               <p id="offer-extra-hint" className="text-xs text-muted-foreground">Za spremembo dopišite navodilo v »Posebnosti za to ponudbo« (npr. »odstrani vzdrževanje«) in kliknite »Pripravi znova«.</p>
               <object data={`${result.output_pdf_url}#toolbar=0&view=FitH`} type="application/pdf" className="w-full h-[78vh] rounded-xl border bg-white">
                 <OfferPreview markdown={result.output_markdown} />
