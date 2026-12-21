@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import OfferAnalysis from "@/components/ponudbe/OfferAnalysis";
 import { base44 } from "@/api/base44Client";
 import { useBusiness } from "@/lib/business-context";
 import { hasModule } from "@/lib/entitlements";
@@ -25,6 +26,8 @@ const day = (d) => (d ? format(new Date(d), "d. M. yyyy") : "");
 
 export default function Ponudbe() {
   const { business, user } = useBusiness();
+  const [params] = useSearchParams();
+  const analysis = params.get("tab")==="analize";
   const isAdmin = user?.role === "admin";
   const qc = useQueryClient();
   const hasOffers = hasModule(business, "pillar_offers");
@@ -35,7 +38,7 @@ export default function Ponudbe() {
     queryFn: () => base44.entities.OfferTemplate.filter({ business_id: business.id }),
     enabled: !!business?.id,
   });
-  const { data: generations = [], isLoading } = useQuery({
+  const { data: generations = [], isLoading, isError } = useQuery({
     queryKey: ["offer-generations", business?.id],
     queryFn: () => base44.entities.OfferGeneration.filter({ business_id: business.id }, "-created_date", 50),
     enabled: !!business?.id,
@@ -69,6 +72,11 @@ export default function Ponudbe() {
         {offers.length > 0 && <><Link to="/ponudbe/skener"><Button variant="outline" className="gap-2"><Upload className="w-4 h-4" />Dodaj obstoječo ponudbo</Button></Link>
         <Link to="/ponudbe/nova"><Button className="btn-brand gap-2"><Plus className="w-4 h-4" />Nova ponudba</Button></Link></>}
       </HelperHeader>
+      <nav className="flex flex-wrap gap-2" aria-label="Pogledi ponudb">
+        <Button asChild variant={analysis?"outline":"default"}><Link to="/ponudbe" aria-current={!analysis?"page":undefined}>Ponudbe</Link></Button>
+        <Button asChild variant={analysis?"default":"outline"}><Link to="/ponudbe?tab=analize" aria-current={analysis?"page":undefined}>Analize</Link></Button>
+      </nav>
+      {analysis ? <OfferAnalysis key={business?.id} offers={offers} loading={isLoading} failed={isError}/> : <>
 
       {quotaExhausted && (
         <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 text-amber-900 px-4 py-3 text-sm">
@@ -222,6 +230,7 @@ export default function Ponudbe() {
         {isAdmin && hasByok && <span>Admin: lasten AI račun ({business.offers_byok_provider} · {business.offers_byok_model})</span>}
         <Link to="/ponudbe/nastavitve" className="ml-auto inline-flex items-center gap-1.5 hover:text-foreground"><Settings className="w-4 h-4" />Nastavitve ponudb</Link>
       </div>}
+      </>}
     </div>
   );
 }
