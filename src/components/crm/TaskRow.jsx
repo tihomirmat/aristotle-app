@@ -8,7 +8,7 @@ import { TASK_TYPES, PRIORITY, dueLabel, logActivity } from "@/lib/crm";
 import { useCrmInvalidate } from "@/components/crm/CrmDialogs";
 
 // Ena vrstica opravila: kljukica = opravljeno (zapiše se na časovnico stranke).
-export default function TaskRow({ task, lead, company, onEdit, compact = false }) {
+export default function TaskRow({ task, lead, company, onEdit = undefined, compact = false }) {
   const { business } = useBusiness();
   const invalidate = useCrmInvalidate();
   const [busy, setBusy] = useState(false);
