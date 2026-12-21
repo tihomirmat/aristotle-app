@@ -30,7 +30,7 @@ globalThis.window = globalThis; globalThis.window.location = new URL("http://loc
 const data = JSON.parse(fs.readFileSync("/app/node_modules/.smoke/data.json", "utf8"));
 const h = React.createElement;
 let fail = 0;
-for (const [page, file] of [["/kampanje","Kampanje"],["/racuni","Racuni"],["/nastavitve","Nastavitve"],["/nastavitve?tab=podatki","Nastavitve"],["/stranke","Stranke"],["/opravila","Opravila"],["/ponudbe","Ponudbe"],["/ponudbenova","PonudbeNova"],["/ponudbeskener","PonudbeSkener"],["/ponudbenastavitve","PonudbeNastavitve"],["/asistent","Asistent"],["/dashboard","Dashboard"],["/pomocniki","Pomocniki"],["/klepet","Klepet"],["/ocene","Ocene"],["/termini","Termini"],["/stranke?tab=podjetja","Stranke"],["/strankadetail","StrankaDetail"],["/podjetjedetail","PodjetjeDetail"],["/pridobivanje","Pridobivanje"]]) {
+for (const [page, file] of [["/zacetek","Zacetek"],["/kampanje","Kampanje"],["/racuni","Racuni"],["/nastavitve","Nastavitve"],["/nastavitve?tab=podatki","Nastavitve"],["/stranke","Stranke"],["/opravila","Opravila"],["/ponudbe","Ponudbe"],["/ponudbenova","PonudbeNova"],["/ponudbeskener","PonudbeSkener"],["/ponudbenastavitve","PonudbeNastavitve"],["/asistent","Asistent"],["/dashboard","Dashboard"],["/pomocniki","Pomocniki"],["/klepet","Klepet"],["/ocene","Ocene"],["/termini","Termini"],["/stranke?tab=podjetja","Stranke"],["/strankadetail","StrankaDetail"],["/podjetjedetail","PodjetjeDetail"],["/pridobivanje","Pridobivanje"]]) {
   for (const scen of ["data", "empty"]) {
     globalThis.__biz = { business: scen === "empty" ? data.EMPTY : data.FULL, user: data.user, isLoading: false };
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
