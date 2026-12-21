@@ -138,19 +138,32 @@ export default function Nastavitve() {
   const isHealthOk = business?.email_last_health_check_status === "ok";
   const [demoLoading, setDemoLoading] = useState(null); // 'seed' | 'clear' | null
   const [smtpTesting, setSmtpTesting] = useState(false);
-  const handleTestSmtp = async () => {
-    if (!business?.id) return;
+  const [smtpResult, setSmtpResult] = useState(null);
+  const target = String(business?.smtp_user || "").toLowerCase().trim();
+  const currentTest = smtpResult?.bid === business?.id && smtpResult?.to === target ? smtpResult : null;
+  const handleTestSmtp = async (checkId = "") => {
+    if (!business?.id || !target || smtpTesting) return;
     setSmtpTesting(true);
+    const show = (message, id = "", received = false) => setSmtpResult({ bid: business.id, to: target, message, id, received });
+    let id = checkId;
     try {
-      const res = await testSmtp({ business_id: business.id });
-      const data = res?.data ?? res;
-      if (data?.error) throw new Error(data.error);
-      sonnerToast.success(`Testno sporočilo poslano na ${data?.sent_to || user?.email}. Preverite predal (tudi neželeno pošto).`);
+      if (!id) {
+        const res = await testSmtp({ action: "send", business_id: business.id, to_email: target });
+        const data = res?.data ?? res;
+        if (!data?.success || data.sent_to !== target) { show(data?.error || "Pošiljanje ni potrjeno. Preverite predal."); return; }
+        id = data.can_check ? data.test_id : "";
+        show("Strežnik SMTP je sprejel sporočilo za " + target + ".", id);
+        if (!id) return;
+        await new Promise(resolve => setTimeout(resolve, 2200));
+      }
+      const result = await testSmtp({ action: "check", business_id: business.id, test_id: id });
+      const reply = result?.data ?? result;
+      if (reply?.received) show("Prejem potrjen v predalu " + target + ". SMTP in IMAP delujeta.", id, true);
+      else show(reply?.error || "SMTP je sprejel sporočilo. V mapi Prejeto ga še ni. Prejem lahko preverite brez novega pošiljanja.", id);
     } catch (err) {
-      sonnerToast.error(fnError(err) || "Test SMTP ni uspel.");
+      show(id ? "Prejem še ni potrjen. Poskusite ponovno preveriti prejem." : fnError(err) || "Pošiljanje ni potrjeno. Preverite predal.", id);
     } finally {
       setSmtpTesting(false);
-      queryClient.invalidateQueries({ queryKey: ["business"] });
     }
   };
   const [copiedToken, setCopiedToken] = useState(false);
@@ -350,6 +363,16 @@ export default function Nastavitve() {
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
             <div className="space-y-5">
             <div id="predal" className="scroll-mt-24"><MailboxCard business={business} /></div>
+            {business?.email_provider === "smtp" && target && !business?.is_demo && (
+              <div className="card-elevated p-5 space-y-3">
+                <h3 className="font-semibold">Preizkus pošte</h3>
+                <p className="text-sm text-muted-foreground">Eno sporočilo s tega predala pošljemo samo na <strong>{target}</strong>.</p>
+                {currentTest && <p role="status" className={currentTest.received ? "text-sm text-emerald-700" : "text-sm"}>{currentTest.message}</p>}
+                {!currentTest?.received && <Button variant="outline" type="button" disabled={smtpTesting} onClick={() => handleTestSmtp(currentTest?.id || "")}>
+                  {smtpTesting ? "Preverjam …" : currentTest?.id ? "Preveri prejem brez pošiljanja" : "Pošlji preizkus na svoj naslov"}
+                </Button>}
+              </div>
+            )}
             <InvoiceAddressCard business={business} />
 
             <div className="card-elevated p-6 flex items-center gap-4">
