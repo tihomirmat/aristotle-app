@@ -9,10 +9,10 @@ import { FEATURES, CORE_FEATURE, featureOn } from "@/lib/features";
 export default function FeaturesCard({ business }) {
   const qc = useQueryClient();
   const toggle = async (key, on) => {
-    const current = Array.isArray(business.enabled_features) ? business.enabled_features : FEATURES.map((f) => f.key);
+    const current = Array.isArray(business.enabled_features) && business.enabled_features.length ? business.enabled_features.filter(k => k !== "inbox") : FEATURES.map((f) => f.key);
     const next = on ? [...new Set([...current, key])] : current.filter((k) => k !== key);
     try {
-      await base44.entities.Business.update(business.id, { enabled_features: next });
+      await base44.entities.Business.update(business.id, { enabled_features: next.length ? next : ["inbox"] });
       qc.invalidateQueries({ queryKey: ["business"] });
       toast.success(on ? "Pomočnik vklopljen — najdete ga v meniju." : "Pomočnik skrit iz menija.");
     } catch (e) { toast.error(e.message); }
@@ -21,7 +21,7 @@ export default function FeaturesCard({ business }) {
     <div className="max-w-3xl space-y-4">
       <div>
         <h3 className="text-lg font-semibold">Pomočniki</h3>
-        <p className="text-sm text-muted-foreground mt-1">Vklopite samo tiste, ki jih potrebujete. V meniju vidite le vklopljene.</p>
+        <p className="text-sm text-muted-foreground mt-1">Izberite bližnjice za meni. Za pošiljanje in povezave uporabite nastavitve posameznega modula.</p>
       </div>
       <div className="rounded-xl border border-primary/30 bg-accent/40 p-4 flex gap-3">
         <CORE_FEATURE.icon className="w-5 h-5 text-primary shrink-0 mt-0.5" />
