@@ -5,6 +5,8 @@ Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
 
+    const actor = await base44.auth.me().catch(() => null);
+    if (!actor || actor.role !== 'admin') return Response.json({error:'Forbidden'}, {status:actor ? 403 : 401});
     const body = await req.json().catch(() => ({}));
     const { event, data, old_data } = body;
 
@@ -16,7 +18,7 @@ Deno.serve(async (req) => {
     const newStatus = data.status;
     const oldStatus = old_data?.status;
     if (newStatus === oldStatus) return Response.json({ skipped: true, reason: 'status unchanged' });
-    if (!["converted", "replied"].includes(newStatus)) return Response.json({ skipped: true, reason: 'not target status' });
+    if (newStatus !== "converted") return Response.json({ skipped: true, reason: 'not target status' });
 
     // Pridobi business
     const businesses = await base44.asServiceRole.entities.Business.filter({ id: data.business_id });
