@@ -67,8 +67,8 @@ export default function Ocene() {
   const auto = business?.review_requests_enabled === true;
   const delay = reviewDelay(business || {});
   const mode = auto ? "draft" : "manual";
-  const reqs = drafts.filter((d) => d.pillar === "review_request").sort((a, b) => new Date(b.created_date || 0) - new Date(a.created_date || 0));
-  const sent = reqs.filter((d) => d.status === "sent").length;
+  const reqs = drafts.filter((d) => d.pillar === "review_request").sort((a, b) => new Date(b.created_date || 0).getTime() - new Date(a.created_date || 0).getTime());
+  const sent = reqs.filter((d) => d.status === "sent" && !d.is_demo).length;
   const pending = reqs.filter((d) => d.status === "pending" || d.status === "flagged_for_review").length;
   const asked = new Set(reqs.filter(d => alreadyAsked([d])).map(d => d.lead_id));
   const toAsk = customers.filter(l => !asked.has(l.id) && l.consent_email === true && l.email && !l.is_demo);
@@ -259,7 +259,7 @@ export default function Ocene() {
       {hasLink && tab === "settings" && (
         <div className="grid xl:grid-cols-[minmax(0,1fr)_400px] gap-6 items-start">
           <div className="card-elevated p-6 sm:p-8 space-y-8">
-            <div><h2 className="!text-lg mb-1">Kdaj prosimo za oceno</h2><p className="text-sm text-muted-foreground mb-4">Štejemo od trenutka, ko stranko označite kot »Stranka«.</p>{DelayPicker}</div>
+            <div><h2 className="!text-lg mb-1">Kdaj prosimo za oceno</h2><p className="text-sm text-muted-foreground mb-4">Zamik začne teči ob novem premiku v fazo »Stranka« v BIRO 2. Velja za samodejno pripravo, ročno prošnjo pa lahko pripravite takoj.</p>{DelayPicker}</div>
             {AutoSwitch}
             <div><h2 className="!text-lg mb-1">Povezava do vaših Google ocen</h2><p className="text-sm text-muted-foreground mb-4">Na to povezavo pride stranka, ko klikne »Napišite oceno«.</p>
               <div className="flex gap-2 flex-wrap items-center">{LinkField}<Button variant="outline" className="h-12" onClick={saveLink} disabled={saving || linkInput.trim() === (business?.google_review_link || "")}>Shrani</Button><a href={business.google_review_link} target="_blank" rel="noreferrer"><Button variant="ghost" className="h-12 gap-2"><ExternalLink className="w-4 h-4" />Preizkusi</Button></a></div>
