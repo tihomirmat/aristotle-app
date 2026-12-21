@@ -13,7 +13,7 @@ import { Inbox, MessageSquare, Star, FileSignature, FileText, ArrowRight, Plus, 
 import { TONES, StatusPill } from "@/components/pomocniki/HelperKit";
 
 // Vsi pomočniki na eni strani: kateri deluje, kaj čaka na vas, en gumb za naslednji korak.
-function HelperCard({ icon: Icon, tone, title, desc, ok, statusLabel, now, attention, steps = [], cta, to, wide, first }) {
+function HelperCard({ icon: Icon, tone, title, desc, ok, statusLabel, now, attention = false, steps = [], cta, to, wide = false, first }) {
   const done = steps.filter(Boolean).length;
   return (
     <Link to={to} className={`card-elevated card-hover p-6 flex flex-col group relative ${wide ? "xl:col-span-2" : ""} ${first ? "ring-2 ring-primary/60" : ""}`}>
@@ -45,6 +45,7 @@ export default function Pomocniki() {
   const { business } = useBusiness();
   const bid = business?.id;
   const on = (k) => featureOn(business, k);
+  /** @template T @param {string} key @param {()=>Promise<T[]>} fn @param {boolean} [enabled] */
   const q = (key, fn, enabled = true) => ({ queryKey: [key, bid], queryFn: fn, enabled: !!bid && enabled });
   const { data: docs = [] } = useQuery(q("kb", () => base44.entities.KnowledgeBase.filter({ business_id: bid }), on("chat")));
   const { data: convs = [] } = useQuery(q("convs", () => base44.entities.ChatbotConversation.filter({ business_id: bid }, "-started_at", 100), on("chat")));
@@ -52,14 +53,14 @@ export default function Pomocniki() {
   const { data: templates = [] } = useQuery(q("offer-templates", () => base44.entities.OfferTemplate.filter({ business_id: bid }), on("offers")));
   const { data: offers = [] } = useQuery(q("offer-generations", () => base44.entities.OfferGeneration.filter({ business_id: bid }, "-created_date", 50), on("offers")));
   const { data: invoices = [] } = useQuery(q("invoices", () => base44.entities.Invoice.filter({ business_id: bid }), on("invoices")));
-  const { data: senders = [] } = useQuery(q("biro-mailboxes", () => base44.entities.SendingMailbox.filter({business_id:bid}), on("campaigns") && hasModule(business,"pillar_reactivation")));
+  const { data: senders = [] } = useQuery(q("biro-mailboxes", () => base44.entities.SendingMailbox.filter({business_id:bid}, "-created_date", 100, 0, ["id","status","is_demo"]), on("campaigns") && hasModule(business,"pillar_reactivation")));
 
-  const waitingReplies = drafts.filter((d) => d.status === "pending").length;
+  const waitingReplies = drafts.filter((d) => ["pending", "flagged_for_review"].includes(d.status) && d.pillar !== "review_request" && !d.is_demo).length;
   const mailOn = !!(business?.imap_enabled && business?.email_provider === "smtp" && business?.smtp_host && business?.smtp_user);
   const real = convs.filter((c) => c.visitor_id !== "lastnik_preizkus");
   const chatWaiting = real.filter((c) => c.escalated && c.status !== "resolved").length;
   const learned = docs.length > 0; const installed = !!business?.chat_installed_url || real.length > 0;
-  const reviewSent = drafts.filter((d) => d.pillar === "review_request" && d.status === "sent").length;
+  const reviewSent = drafts.filter((d) => d.pillar === "review_request" && d.status === "sent" && !d.is_demo).length;
   const hasLink = validReviewLink(business?.google_review_link);
   const calendar = !!business?.google_calendar_connected;
   const digest = !!business?.daily_digest_enabled;
@@ -97,7 +98,7 @@ export default function Pomocniki() {
   ].filter((c) => c.show);
   const working = cards.filter((c) => c.ok).length;
   const firstTodo = cards.some((c) => c.attention) ? null : cards.find((c) => !c.ok);
-  const hidden = Array.isArray(business?.enabled_features) && ["chat", "reviews", "offers", "invoices"].some((k) => !business.enabled_features.includes(k));
+  const hidden = ["chat", "reviews", "campaigns", "offers", "invoices"].some(k => !on(k));
 
   return (
     <div className="space-y-6">
