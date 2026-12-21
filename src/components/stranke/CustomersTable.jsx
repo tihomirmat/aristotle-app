@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { ArrowUp, ArrowDown, ChevronLeft, ChevronRight, ListChecks, MailCheck, Download, X, MailX, Bookmark, SlidersHorizontal, Search, List, LayoutGrid, Check } from "lucide-react";
+import { ArrowUp, ArrowDown, ChevronLeft, ChevronRight, ListChecks, Download, X, MailX, Bookmark, SlidersHorizontal, Search, List, LayoutGrid, Check } from "lucide-react";
 import IconHint from "@/components/ui/IconHint";
 import { DraftIcon } from "@/components/crm/DraftMark";
 import { cleanTag } from "@/components/stranke/TagsEditor";

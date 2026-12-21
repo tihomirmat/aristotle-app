@@ -14,7 +14,7 @@ import { sendMonthlyInvoicePackage } from "@/functions/sendMonthlyInvoicePackage
 import { fnError } from "@/lib/fn-error";
 import { cnt, W } from "@/lib/crm";
 import { HelperHeader } from "@/components/pomocniki/HelperKit";
-import InvoiceInbox, { invoiceAddressOf } from "@/components/racuni/InvoiceInbox";
+import InvoiceInbox from "@/components/racuni/InvoiceInbox";
 
 const monthKey = (d) => { const dt = new Date(d); return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`; };
 const monthLabel = (ym) => { const [y, m] = ym.split("-"); return new Date(Number(y), Number(m) - 1, 1).toLocaleString("sl-SI", { month: "long", year: "numeric" }); };

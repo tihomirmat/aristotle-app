@@ -7,7 +7,7 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Sunrise, MessageSquare, Calendar, Send, Loader2, Bot, RefreshCw, AlertTriangle, Mic, Square, Volume2, VolumeX } from "lucide-react";
+import { Sunrise, MessageSquare, Calendar, Send, Loader2, Bot, RefreshCw, Mic, Square, Volume2, VolumeX } from "lucide-react";
 import { useVoice } from "@/lib/useVoice";
 import StatusBanner from "@/components/ui/StatusBanner";
 import { format } from "date-fns";

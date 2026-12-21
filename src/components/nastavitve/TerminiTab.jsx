@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { Save, Loader2, Plus, Trash2, Calendar, Info, Unlink, CheckCircle2 } from "lucide-react";
+import { Save, Loader2, Plus, Trash2, Calendar, Unlink, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { googleCalendarAuth } from "@/functions/googleCalendarAuth";
 

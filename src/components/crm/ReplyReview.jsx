@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Send, X, Pencil, Loader2, ThumbsUp, ThumbsDown, Globe, MessageSquare, RotateCcw, Star, CalendarDays, Bot, Megaphone, PenLine, Mail, ShieldCheck, ArrowRight, Sparkles, Inbox, FileSignature, Paperclip, HelpCircle } from "lucide-react";
+import { Send, X, Pencil, Loader2, ThumbsUp, ThumbsDown, Globe, MessageSquare, RotateCcw, Star, CalendarDays, Bot, Megaphone, PenLine, Mail, ShieldCheck, ArrowRight, Inbox, FileSignature, Paperclip, HelpCircle } from "lucide-react";
 import { toast } from "sonner";
 import { SOURCES, ACTIVITY, ago, fmtDateTime } from "@/lib/crm";
 import { useCrmInvalidate } from "@/components/crm/CrmDialogs";

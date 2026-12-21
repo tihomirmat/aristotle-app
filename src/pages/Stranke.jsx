@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Search, UserPlus, Loader2, Users, Download, Mail, LayoutGrid, List, Clock, Building2, ListChecks } from "lucide-react";
+import { UserPlus, Loader2, Users, Download, Mail } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import CustomerImportModal from "@/components/stranke/CustomerImportModal";

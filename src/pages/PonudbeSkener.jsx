@@ -5,7 +5,7 @@ import { useBusiness } from "@/lib/business-context";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Upload, FileText, ChevronRight, ChevronLeft, Loader2, CheckCircle, Edit } from "lucide-react";
+import { Upload, ChevronRight, ChevronLeft, Loader2, CheckCircle } from "lucide-react";
 import { toast } from "sonner";
 import { offerScan } from "@/functions/offerScan";
 import { offerDesign } from "@/functions/offerDesign";

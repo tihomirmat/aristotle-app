@@ -13,7 +13,6 @@ import { ArrowLeft, Mail, Phone, Building2, Send, ListPlus, PhoneCall, FileSigna
 import { toast } from "sonner";
 import { STAGES, STAGE, SOURCES, CAMPAIGN_GOALS, fmtDate, fmtDateTime, eur, initials, ago } from "@/lib/crm";
 import Timeline from "@/components/crm/Timeline";
-import TaskRow from "@/components/crm/TaskRow";
 import TasksPanel from "@/components/crm/TasksPanel";
 import { TaskDialog, LogActivityDialog, SendEmailDialog, useCrmInvalidate } from "@/components/crm/CrmDialogs";
 import GenerateDraftButton from "@/components/stranke/GenerateDraftButton";
