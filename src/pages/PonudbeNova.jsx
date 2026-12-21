@@ -233,7 +233,8 @@ export default function PonudbeNova() {
     setSendingEmail(true);
     try {
       const res = await offerSend({ business_id: business.id, generation_id: generationId, ...emailForm });
-      if (res.data?.error) throw new Error(res.data.error);
+      const result = res?.data ?? res;
+      if (!result?.success) throw new Error(result?.error || "Strežnik ni potrdil pošiljanja.");
       toast.success(`Ponudba je poslana na ${emailForm.to_email}.`);
       setEmailDialog(false);
     } catch (err) {
@@ -475,12 +476,12 @@ export default function PonudbeNova() {
               <Textarea value={emailForm.message} onChange={(e) => setEmailForm({ ...emailForm, message: e.target.value })} placeholder="Spoštovani, v prilogi vam pošiljamo ponudbo …" className="h-24 text-sm" />
             </div>
             <p className="text-xs text-muted-foreground">
-              {business?.email_provider === "smtp" && business?.smtp_host ? "Poslano bo iz vašega e-poštnega predala, ponudba bo v priponki (PDF)." : "Pred pošiljanjem povežite predal SMTP v Nastavitvah pod Povezave."}
+              {business?.email_provider === "smtp" && business?.smtp_host ? "Poslano bo iz vašega e-poštnega predala, ponudba bo v priponki (PDF ali Word)." : "Pred pošiljanjem povežite predal SMTP v Nastavitvah pod Povezave."}
             </p>
           </div>
           <div className="flex gap-2 justify-end mt-2">
             <Button variant="outline" onClick={() => setEmailDialog(false)}>Prekliči</Button>
-            <Button onClick={handleSendEmail} disabled={sendingEmail}>{sendingEmail ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Mail className="w-4 h-4 mr-2" />}Pošlji</Button>
+            <Button onClick={handleSendEmail} disabled={sendingEmail || business?.email_provider !== "smtp" || !business?.smtp_host || !business?.smtp_user}>{sendingEmail ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Mail className="w-4 h-4 mr-2" />}Pošlji</Button>
           </div>
         </DialogContent>
       </Dialog>
