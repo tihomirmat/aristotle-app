@@ -18,6 +18,8 @@ import { offerSend } from "@/functions/offerSend";
 import { Label } from "@/components/ui/label";
 import OfferPreview from "@/components/ponudbe/OfferPreview";
 import DesignOffer from "@/components/ponudbe/DesignOffer";
+import OfferCosts from "@/components/ponudbe/OfferCosts";
+import { priceText } from "@/lib/offerCosts";
 
 // Backend funkcije vračajo { error, code } s statusom 402/403 — SDK vrže axios napako, sporočilo je v err.response.data
 const fnError = (err) => err?.response?.data?.error || err?.data?.error || err?.message || "Neznana napaka";
@@ -381,6 +383,8 @@ export default function PonudbeNova() {
                 </div>
               ))}
             </div>
+            <OfferCosts key={business?.id} price={String(formValues.cena || "")}
+              onApply={cents=>setFormValues(old=>({...old,cena:priceText(cents)}))} />
           </div>
           <div className="flex gap-3">
             {!editing && <Button variant="outline" onClick={() => setStep(0)} className="gap-1"><ChevronLeft className="w-4 h-4" />Nazaj</Button>}
