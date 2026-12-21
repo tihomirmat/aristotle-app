@@ -67,7 +67,7 @@ Deno.serve(async (req) => {
     const subject = String(body.subject || '').trim().slice(0, 200);
     const message = String(body.message || '').trim().slice(0, 4000);
     if (!business_id || !generation_id || !to) return Response.json({ error: 'Manjkajoči parametri: business_id, generation_id, to_email' }, { status: 400 });
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return Response.json({ error: 'Neveljaven e-poštni naslov prejemnika.' }, { status: 400 });
+    if (!/^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/.test(to)) return Response.json({ error: 'Neveljaven e-poštni naslov prejemnika.' }, { status: 400 });
 
     const businesses = await base44.asServiceRole.entities.Business.filter({ id: business_id });
     const business = await openMailbox(businesses[0]);
@@ -80,6 +80,7 @@ Deno.serve(async (req) => {
     const gens = await base44.asServiceRole.entities.OfferGeneration.filter({ id: generation_id });
     const gen = gens[0];
     if (!gen || gen.business_id !== business.id) return Response.json({ error: 'Ponudba ni najdena.' }, { status: 404 });
+    if (business.is_demo || gen.is_demo) return Response.json({ error: 'Pošiljanje testnih ponudb je izključeno.' }, { status: 400 });
     if (!gen.output_pdf_url && !gen.output_docx_url) return Response.json({ error: 'Ponudba nima izvoženih datotek (PDF/DOCX).' }, { status: 400 });
 
     // Trial: pošiljanje šteje v kvoto 20 pošiljanj (Faza 5)
@@ -89,48 +90,46 @@ Deno.serve(async (req) => {
 
     const finalSubject = subject || `Ponudba — ${business.name}`;
     const signature = business.email_signature ? `\n\n${business.email_signature}` : `\n\nLep pozdrav,\n${business.name}${business.phone ? `\n${business.phone}` : ''}`;
-    const links = [gen.output_pdf_url ? `PDF: ${gen.output_pdf_url}` : '', gen.output_docx_url ? `DOCX: ${gen.output_docx_url}` : ''].filter(Boolean).join('\n');
     const intro = message || `Spoštovani,\n\nv prilogi vam pošiljamo našo ponudbo. Za vsa vprašanja smo vam z veseljem na voljo.`;
-    // HTML različica (glava s podjetjem, gumba za prenos PDF/DOCX, podpis)
-    const downloadButtons = [gen.output_pdf_url ? emailButton('Prenesi ponudbo (PDF)', gen.output_pdf_url) : '', gen.output_docx_url ? `<p style="margin:-8px 0 16px;font-size:13px"><a href="${escHtml(gen.output_docx_url)}" style="color:#4f46e5">Prenesi kot DOCX (Word)</a></p>` : ''].join('');
-    const htmlBody = (withDownloads) => emailHtml({
+    const htmlBody = emailHtml({
       brand: business.name,
       brandSub: business.phone ? String(business.phone) : '',
       title: '',
-      bodyHtml: textToHtml(intro) + (withDownloads ? downloadButtons : '') + textToHtml(signature.trim()),
+      bodyHtml: textToHtml(intro) + textToHtml(signature.trim()),
     });
 
     const smtpComplete = business.email_provider === 'smtp' && business.smtp_host && business.smtp_user && business.smtp_pass;
-    let sentVia = 'platform';
-    if (smtpComplete) {
+    if (!smtpComplete) return Response.json({ error: 'Pred pošiljanjem povežite svoj predal SMTP v Nastavitvah pod Povezave.', code: 'SMTP_REQUIRED' }, { status: 400 });
+    const sentVia = 'smtp';
+    {
       const transporter = nodemailer.createTransport({
         host: business.smtp_host,
         port: Number(business.smtp_port) || 587,
         secure: business.smtp_encryption === 'ssl_tls' || Number(business.smtp_port) === 465,
-        requireTLS: business.smtp_encryption === 'starttls',
-        ignoreTLS: business.smtp_encryption === 'none',
+        requireTLS: !(business.smtp_encryption === 'ssl_tls' || Number(business.smtp_port) === 465),
         connectionTimeout: 15000,
         auth: { user: business.smtp_user, pass: business.smtp_pass },
       });
       const attachments = [];
-      if (gen.output_pdf_url) {
-        try { const r = await fetch(gen.output_pdf_url); if (r.ok) attachments.push({ filename: 'ponudba.pdf', content: new Uint8Array(await r.arrayBuffer()), contentType: 'application/pdf' }); } catch (_) {}
+      try {
+        const url = gen.output_pdf_url || gen.output_docx_url;
+        if (new URL(url).protocol !== 'https:') throw new Error();
+        const r = await fetch(url, { signal: AbortSignal.timeout(15000), redirect: 'error' });
+        if (!r.ok) throw new Error();
+        const content = new Uint8Array(await r.arrayBuffer());
+        if (!content.length) throw new Error();
+        attachments.push({ filename: gen.output_pdf_url ? 'ponudba.pdf' : 'ponudba.docx', content,
+          contentType: gen.output_pdf_url ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+      } catch {
+        return Response.json({ error: 'Ponudbe ni bilo mogoče pripeti. Sporočilo ni bilo poslano.', code: 'ATTACHMENT_UNAVAILABLE' }, { status: 422 });
       }
       await transporter.sendMail({
         from: `"${(business.smtp_from_name || business.name).replace(/"/g, '')}" <${business.smtp_from_email || business.smtp_user}>`,
         to,
         subject: finalSubject,
-        text: `${intro}${signature}${attachments.length ? '' : `\n\nPrenos ponudbe:\n${links}`}`,
-        html: htmlBody(!attachments.length),
+        text: intro + signature,
+        html: htmlBody,
         attachments,
-      });
-      sentVia = 'smtp';
-    } else {
-      await base44.asServiceRole.integrations.Core.SendEmail({
-        to,
-        subject: finalSubject,
-        body: htmlBody(true),
-        from_name: business.name,
       });
     }
 
