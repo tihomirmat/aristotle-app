@@ -32,7 +32,8 @@ function setup(name, options = {}) {
     hasHtml:()=>false, htmlToText:v=>v, emailifyHtml:v=>v, JSZip:Zip,
     allRecords:async (entity,query) => { if(options.exportError) throw Error('read'); return entity.filter(query); },
     fetch:async () => new Response('PDF', {status:options.fileError ? 404 : 200}),
-    nodemailer:{ createTransport:cfg=>({ sendMail:async mail=>{ if(cfg.streamTransport) return {message:'test'}; sent.push({cfg,mail}); return {}; } }) }
+    imapConnect:async()=>({cmd:async cmd=>assert.equal(cmd[0],'EXAMINE "INBOX"'),uidSearch:async criteria=> criteria.includes('HEADER Message-ID "aristotel-test-')?[123]:[],logout:async()=>{}}),
+    nodemailer:{ createTransport:cfg=>({ verify:async()=>true, sendMail:async mail=>{ if(cfg.streamTransport) return {message:'test'}; sent.push({cfg,mail}); return {accepted:[mail.to]}; } }) }
   };
   const source = readFileSync('base44/functions/'+name+'/entry.ts','utf8').replace(/^import .*$/gm,'');
   vm.runInNewContext(source + (name==='dataExport' ? '\nglobalThis.pure = {cell, clean};' : ''),context);
@@ -101,4 +102,21 @@ for (const [label,opts,reason] of [
 test('običajen uporabnik ne more zagnati paketov za vsa podjetja',async()=>{
   const t=setup('sendMonthlyInvoicePackage',{business:company,invoices:[invoice]});
   assert.equal((await t.run({})).status,403); assert.equal(t.writes.length,0);
+});
+test('preizkus pošte — en prejemnik, brez kopij, preverjanje nikoli ne pošilja', async()=>{
+  const to='mail@example.invalid';
+  const t=setup('testSmtp',{business:{imap_enabled:true,imap_user:to,imap_host:'imap.example.invalid',imap_pass:'test'}});
+  const response=await t.run({business_id:'b',action:'send',to_email:to});
+  assert.equal(response.result.success,true,JSON.stringify(response));
+  assert.equal(t.sent.length,1); assert.equal(t.sent[0].mail.to,to); assert.equal(t.sent[0].mail.envelope.to.join(','),to);
+  assert.equal(t.sent[0].mail.text,'Preizkus Aristotel AI'); assert.equal(t.sent[0].cfg.requireTLS,true);
+  for (let i=0;i<2;i++) assert.equal((await t.run({business_id:'b',action:'check',test_id:response.result.test_id})).result.received,true);
+  assert.equal(t.sent.length,1);
+});
+test('preizkus pošte — drugačen naslov ali manjkajoč ukaz ustavita pošiljanje',async()=>{
+  const t=setup('testSmtp');
+  for(const body of [{action:'send',to_email:'other@example.invalid'},{},{action:'check'},{action:'send'}]){
+    assert.equal((await t.run({business_id:'b',...body})).status,400);
+  }
+  assert.equal(t.sent.length,0);
 });
