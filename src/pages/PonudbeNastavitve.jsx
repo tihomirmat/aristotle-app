@@ -108,7 +108,7 @@ export default function PonudbeNastavitve() {
     }
   };
 
-  const hasByok = business?.offers_byok_provider && business?.offers_byok_key_encrypted;
+  const hasByok = business?.offers_byok_provider && (business?.offers_byok_verified_at || business?.offers_byok_last_error);
   const isVerified = hasByok && business?.offers_byok_verified_at;
   const hasError = hasByok && business?.offers_byok_last_error;
 
