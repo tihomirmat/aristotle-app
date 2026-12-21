@@ -25,9 +25,7 @@ export function reviewIssue(b, lead, scheduled = false) {
 
 export const reviewDelay = b => [2,24,72].includes(Number(b.review_request_delay_hours)) ? Number(b.review_request_delay_hours) : 24;
 
-export const reviewAutomatic = b => b.review_requests_enabled === true && b.auto_send?.review_request === true &&
-  b.auto_send?.review_opt_in_v2 === true && b.subscription_status === 'active' && b.pillar_reviews === true &&
-  b.email_provider === 'smtp' && !!b.smtp_host && !!b.smtp_user && !!b.smtp_pass && !b.is_demo;
+
 
 export function alreadyAsked(rows, now = Date.now()) {
   return rows.some(d => ['pending','approved','flagged_for_review'].includes(d.status) ||
