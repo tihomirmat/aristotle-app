@@ -7,6 +7,7 @@ import { hasModule } from "@/lib/entitlements";
 import { featureOn } from "@/lib/features";
 import { Button } from "@/components/ui/button";
 import { estimate, reviewCode } from "@/lib/quickTools";
+import OfferCosts from "@/components/ponudbe/OfferCosts";
 import { taskList } from "@/lib/taskList";
 
 const input = "mt-1 h-10 w-full rounded-lg border bg-background px-3 text-sm text-foreground";
@@ -17,6 +18,7 @@ const example = () => [{name:"Oblikovanje letaka", qty:"2", price:"150"}, {name:
 const blank = () => ({name:"",qty:"1",price:""});
 
 function Calculation({ company, visible }) {
+  const [revision, resetCosts] = useState(0);
   const [rows, setRows] = useState(example);
   const [discount, setDiscount] = useState("10");
   const result = estimate(rows, discount);
@@ -25,7 +27,7 @@ function Calculation({ company, visible }) {
     <div className="flex flex-wrap gap-3 justify-between items-center">
       <div><h2 className="!text-xl">Informativni izračun</h2>
       <p className="text-sm text-muted-foreground mt-1">Vnesite storitve brez podatkov o stranki. Vsi zneski so brez DDV.</p></div>
-      <Button variant="outline" onClick={()=>{setRows([blank()]); setDiscount("0");}}>Prazen izračun</Button>
+      <Button variant="outline" onClick={()=>{setRows([blank()]); setDiscount("0"); resetCosts(n=>n+1);}}>Prazen izračun</Button>
     </div>
     {rows.map((r,i) => <div key={i} className="grid grid-cols-2 md:grid-cols-[minmax(0,1fr)_6rem_8rem_3rem] gap-3 items-end">
       <label className="text-sm col-span-2 md:col-span-1">Storitev {i+1}<input autoComplete="off" className={input} value={r.name} maxLength={100} onChange={e=>change(i,"name",e.target.value)}/></label>
@@ -42,6 +44,7 @@ function Calculation({ company, visible }) {
         <div className="font-bold text-xl mt-1">Skupaj brez DDV {eur(result.total)}</div></> :
         <p>Vpišite storitev, količino od 0,01 do 1000, ceno od 0 do 100.000 € in popust od 0 do 100 %. Vpišite največ dve decimalki. Izpustite ločila za tisočice.</p>}
     </div>
+    <OfferCosts key={revision} locked price={result ? (result.subtotal/100).toFixed(2) : ""} reduction={discount}/>
     <Button className="btn-brand" disabled={!result} onClick={()=>window.print()}><Printer size={16} className="mr-2"/>Natisni ali shrani PDF</Button>
     {visible && result && typeof document !== "undefined" && createPortal(<article className="biro-print">
       <style>{`.biro-print{display:none}@media print{body>:not(.biro-print){display:none!important}body>.biro-print{display:block;color:#111;background:white;padding:8mm;font:12pt/1.5 sans-serif} .biro-print h1{font-size:20pt;margin:6mm 0} .biro-print section{break-inside:avoid;overflow-wrap:anywhere;border-bottom:1px solid #ccc;padding:3mm 0}}`}</style>
