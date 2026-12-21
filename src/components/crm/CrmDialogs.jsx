@@ -24,7 +24,7 @@ export const useCrmInvalidate = () => {
 const localInput = (d) => format(d, "yyyy-MM-dd'T'HH:mm");
 
 // ─── Opravilo (nova ali urejanje) ─────────────────────────────────────────────
-export function TaskDialog({ open, onOpenChange, task, leadId, companyId, leads = [], companies = [] }) {
+export function TaskDialog({ open, onOpenChange, task, leadId = undefined, companyId = undefined, leads = [], companies = [] }) {
   const { business } = useBusiness();
   const invalidate = useCrmInvalidate();
   const empty = () => ({ title: "", description: "", type: "followup", priority: "normal", due_at: localInput(addDays(new Date().setHours(9, 0, 0, 0), 1)), lead_id: leadId || "", company_id: companyId || "" });
@@ -32,7 +32,7 @@ export function TaskDialog({ open, onOpenChange, task, leadId, companyId, leads 
   const [saving, setSaving] = useState(false);
   useEffect(() => {
     if (!open) return;
-    setF(task ? { ...empty(), ...task, due_at: task.due_at ? localInput(new Date(task.due_at)) : "" } : empty());
+    setF(task ? { ...empty(), ...task, due_at: task.due_at && Number.isFinite(Date.parse(task.due_at)) ? localInput(new Date(task.due_at)) : "" } : empty());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, task?.id]);
 
