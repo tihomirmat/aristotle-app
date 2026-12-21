@@ -44,14 +44,14 @@ export default function StrankaDetail() {
   const [openReplies, setOpenReplies] = useState([]);
   const bid = business?.id;
 
-  const { data: lead, isLoading } = useQuery({ queryKey: ["leads", "one", id], queryFn: () => base44.entities.Lead.filter({ id }).then((r) => r[0] || null), enabled: !!id });
-  const q = (key, entity, filter) => useQuery({ queryKey: [key, bid, "lead", id], queryFn: () => base44.entities[entity].filter(filter), enabled: !!bid && !!id });
-  const { data: activities = [] } = q("activities", "Activity", { business_id: bid, lead_id: id });
-  const { data: tasks = [] } = q("tasks", "Task", { business_id: bid, lead_id: id });
-  const { data: drafts = [] } = q("drafts-all", "DraftMessage", { business_id: bid, lead_id: id });
-  const { data: bookings = [] } = q("bookings", "ConfirmedBooking", { business_id: bid, lead_id: id });
-  const { data: offers = [] } = q("offers", "OfferGeneration", { business_id: bid, lead_id: id });
-  const { data: enrollments = [] } = q("enrollments", "CampaignEnrollment", { business_id: bid, lead_id: id });
+  const { data: lead, isLoading } = useQuery({ queryKey: ["leads", "one", id, bid], queryFn: () => base44.entities.Lead.filter({ id, business_id: bid }).then((r) => r[0] || null), enabled: !!id && !!bid });
+  const useLeadRows = (key, entity, filter) => useQuery({ queryKey: [key, bid, "lead", id], queryFn: () => base44.entities[entity].filter(filter), enabled: !!bid && !!id });
+  const { data: activities = [] } = useLeadRows("activities", "Activity", { business_id: bid, lead_id: id });
+  const { data: tasks = [] } = useLeadRows("tasks", "Task", { business_id: bid, lead_id: id });
+  const { data: drafts = [] } = useLeadRows("drafts-all", "DraftMessage", { business_id: bid, lead_id: id });
+  const { data: bookings = [] } = useLeadRows("bookings", "ConfirmedBooking", { business_id: bid, lead_id: id });
+  const { data: offers = [] } = useLeadRows("offers", "OfferGeneration", { business_id: bid, lead_id: id });
+  const { data: enrollments = [] } = useLeadRows("enrollments", "CampaignEnrollment", { business_id: bid, lead_id: id });
   const { data: companies = [] } = useQuery({ queryKey: ["companies", bid], queryFn: () => base44.entities.Company.filter({ business_id: bid }), enabled: !!bid });
   const { data: campaigns = [] } = useQuery({ queryKey: ["campaigns", bid], queryFn: () => base44.entities.Campaign.filter({ business_id: bid }), enabled: !!bid });
 
