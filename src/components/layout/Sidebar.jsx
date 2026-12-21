@@ -52,6 +52,7 @@ export default function Sidebar({ collapsed, setCollapsed }) {
       title: "Vsak dan",
       items: [
         { path: "/", label: "Pregled", icon: LayoutDashboard },
+        { path: "/zacetek", label: "Hitri začetek", icon: Rocket },
         { path: "/opravila", label: "Opravila", icon: ListChecks, badge: dueTasksCount > 0 ? dueTasksCount : null },
         { path: "/termini", label: "Termini", icon: CalendarDays },
         { path: "/asistent", label: "Asistent", icon: Bot, locked: !hasModule(business, "pillar_assistant"), lockDesc: "Dnevni pregled nalog in termini." },
