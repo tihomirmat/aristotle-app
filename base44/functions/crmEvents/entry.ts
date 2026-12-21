@@ -27,6 +27,9 @@ Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
     const body = await req.json().catch(() => ({}));
+    const actor = await base44.auth.me().catch(() => null);
+    if (!actor) return Response.json({ error: 'Unauthorized' }, {status:401});
+    if (actor.role !== 'admin') return Response.json({ error: 'Forbidden' }, {status:403});
     const data = body?.data;
     const old = body?.old_data || null;
     const evType = body?.event?.type || (old ? 'update' : 'create');
@@ -71,6 +74,8 @@ Deno.serve(async (req) => {
     if (entity === 'DraftMessage') {
       const lead = data.lead_id ? (await sr.Lead.filter({ id: data.lead_id }))[0] : null;
       if (evType === 'create' && data.status === 'pending') {
+        // Ročne prošnje morajo ostati v pregledu. Ločen urnik obravnava izključno samodejne.
+        if (data.pillar === 'review_request') return Response.json({skipped:true,reason:'review workflow'});
         const key = autoKey(data, lead);
         const auto = business.auto_send || {};
         let allowed = auto[key] === true;
