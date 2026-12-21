@@ -138,7 +138,7 @@ export default function Racuni() {
       const url = ref.startsWith("private:")
         ? (await base44.integrations.Core.CreateFileSignedUrl({ file_uri: ref.slice(8), expires_in: 300 })).signed_url
         : ref;
-      if (!url || new URL(url).protocol !== "https:") throw new Error("Paketa ni mogoče odpreti.");
+      if (!url || new URL(url).protocol !== "https:" || new URL(url).username || new URL(url).password) throw new Error("Paketa ni mogoče odpreti.");
       if (tab) tab.location.replace(url);
       else window.location.assign(url);
     } catch (error) {
@@ -167,7 +167,7 @@ export default function Racuni() {
   return (
     <div className="space-y-6">
       <HelperHeader icon={FileText} tone="green" title="Računi za računovodjo" subtitle="Račune dobaviteljev zberemo na enem mestu in jih enkrat na mesec pošljemo vašemu računovodji."
-        ok={accOn && smtpOn} statusLabel={!smtpOn ? "Povežite predal SMTP" : accOn ? "Deluje samodejno" : "Vpišite računovodjo"}>
+        ok={accOn && smtpOn} statusLabel={!smtpOn ? "Preverite predal SMTP" : accOn ? "Vklopljeno pošiljanje računov" : "Vpišite računovodjo"}>
         {allSet && !showSetup && <Button className="btn-brand gap-2" onClick={() => fileInputRef.current?.click()} disabled={uploading > 0}>{uploading > 0 ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}Dodaj račun</Button>}
       </HelperHeader>
 
@@ -278,8 +278,8 @@ export default function Racuni() {
               {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}Pošlji račune za {monthLabel(prevKey)} zdaj
             </Button>
             {!accOn && <p className="text-xs text-muted-foreground mt-2">Najprej vpišite e-naslov računovodje (korak 3 zgoraj).</p>}
-            {!smtpOn && <Link className="block text-xs mt-2 underline" to="/nastavitve?tab=integracije">Za pošiljanje povežite svoj predal SMTP.</Link>}
-            {accOn && smtpOn && <p className="text-xs text-muted-foreground mt-2">Povezava do paketa velja 24 ur. Račune pošljemo sami 1. v mesecu. Računi tekočega meseca gredo naslednji mesec. Računi z oznako »Ne pošiljaj računovodji« ne gredo nikoli.</p>}
+            {!smtpOn && <Link className="block text-xs mt-2 underline" to="/nastavitve?tab=integracije">Preverite povezavo s predalom SMTP.</Link>}
+            {accOn && smtpOn && <p className="text-xs text-muted-foreground mt-2">Samodejno pošiljanje je predvideno za 1. dan v mesecu. Pred pošiljanjem preverite, ali ima računovodja pravi naslov. Računi tekočega meseca gredo naslednji mesec. Računi z oznako »Ne pošiljaj računovodji« ne gredo nikoli.</p>}
             {business?.accountant_email && <label className="flex items-center gap-2 text-xs text-muted-foreground mt-3 pt-3 border-t cursor-pointer"><Switch checked={!!business.invoice_enabled} onCheckedChange={toggleAuto} />Pošlji samodejno vsakega 1. v mesecu</label>}
           </div>
 
