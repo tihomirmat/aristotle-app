@@ -1,3 +1,4 @@
+import BiroSetup from "@/components/BiroSetup";
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQueryClient } from "@tanstack/react-query";
@@ -97,7 +98,7 @@ export default function Onboarding({ preview = false }) {
       <header className="h-16 px-6 flex items-center justify-between border-b bg-background">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[hsl(13,94%,55%)] to-[hsl(41,100%,53%)] flex items-center justify-center"><Rocket className="w-4 h-4 text-white" /></div>
-          <span className="font-display font-semibold">AI Aristotle</span>
+          <span className="font-display font-semibold">BIRO 2</span>
         </div>
         <span className="text-xs text-muted-foreground">{preview && <span className="mr-3 rounded-full bg-amber-100 text-amber-800 px-2 py-0.5 font-medium">Predogled — nič se ne shrani</span>}Korak {step} od {STEPS.length} · približno 2 minuti</span>
       </header>
@@ -125,6 +126,7 @@ export default function Onboarding({ preview = false }) {
                 </div>
                 {scanning && <p className="text-xs text-muted-foreground">Berem stran in podstrani. Traja 10–30 sekund.</p>}
               </div>
+              <BiroSetup initial={form} onApply={patch=>{ setForm(f=>({...f,...patch})); setStep(2); }} />
               <button type="button" onClick={() => setStep(2)} className="text-sm text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5"><Pencil className="w-3.5 h-3.5" />Nimam spletne strani — vnesem sam</button>
             </div>
           )}
