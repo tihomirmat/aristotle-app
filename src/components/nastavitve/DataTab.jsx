@@ -108,7 +108,7 @@ export default function DataTab({ business }) {
         </div>
         <div className="rounded-xl bg-muted/40 p-4 text-xs text-muted-foreground flex gap-2.5">
           <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-          <p>Kopija je shranjena zasebno. Povezava za prenos velja 5 minut in deluje samo, ko ste prijavljeni. Gesla predalov in ključi niso v kopiji. Datoteke (PDF) so v kopiji kot povezave.</p>
+          <p>Kopija je shranjena zasebno. Po prijavi lahko ustvarite povezavo za prenos, ki velja 5 minut. Ne posredujte je drugim. Gesla predalov in ključi niso v kopiji. Datoteke (PDF) so v kopiji kot povezave.</p>
         </div>
       </div>
     </div>
