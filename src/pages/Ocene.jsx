@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef } from "react";
+import { validReviewLink, reviewDelay, alreadyAsked } from "../../base44/shared/reviewRules.js";
 import { useBusiness } from "@/lib/business-context";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
+
 import { Star, ExternalLink, Loader2, Send, ArrowRight, Settings2, Link2, UserRound } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -28,13 +29,13 @@ const STATUS = {
 function RequestPreview({ business }) {
   return (
     <div className="rounded-3xl border shadow-xl bg-white overflow-hidden">
-      <div className="px-5 py-3 border-b bg-slate-50 text-xs text-slate-500"><p><span className="font-medium text-slate-700">Od:</span> {business?.name || "Vaše podjetje"}</p><p><span className="font-medium text-slate-700">Zadeva:</span> Kako ste zadovoljni?</p></div>
+      <div className="px-5 py-3 border-b bg-slate-50 text-xs text-slate-500"><p><span className="font-medium text-slate-700">Od:</span> {business?.name || "Vaše podjetje"}</p><p><span className="font-medium text-slate-700">Zadeva:</span> Kako je potekalo sodelovanje z nami?</p></div>
       <div className="p-5 text-sm text-slate-800 space-y-3 leading-relaxed">
         <p>Pozdravljeni,</p>
-        <p>hvala, da ste nam zaupali. Upamo, da ste z opravljenim delom zadovoljni.</p>
-        <p>Če imate minuto časa, nam bo vaša ocena na Googlu zelo pomagala.</p>
+        <p>hvala, da ste nas izbrali. Kako je potekalo sodelovanje z nami? Vaše iskreno mnenje nam pomaga izboljšati delo.</p>
+        <p>Svojo izkušnjo lahko delite na Googlu.</p>
         <div className="rounded-2xl bg-[#fff6dd] p-4 text-center">
-          <div className="flex justify-center gap-1">{[1, 2, 3, 4, 5].map((i) => <Star key={i} className="w-6 h-6 fill-[#ffb50e] text-[#ffb50e]" />)}</div>
+          <Star className="mx-auto w-7 h-7 text-amber-500" />
           <span className="inline-block mt-3 rounded-full bg-[#f84214] text-white text-sm font-semibold px-5 py-2">Napišite oceno</span>
         </div>
         <p>Lep pozdrav,<br />{business?.name || "Vaše podjetje"}</p>
@@ -62,14 +63,17 @@ export default function Ocene() {
 
   useEffect(() => { setLinkInput(business?.google_review_link || ""); }, [business?.google_review_link]);
 
-  const hasLink = !!business?.google_review_link;
-  const auto = !!business?.review_requests_enabled;
-  const delay = business?.review_request_delay_hours || 24;
+  const hasLink = validReviewLink(business?.google_review_link);
+  const auto = business?.review_requests_enabled === true;
+  const delay = reviewDelay(business || {});
+  const canSend = hasLink && business?.subscription_status === "active" && business?.pillar_reviews && business?.email_provider === "smtp" && business?.smtp_user && business?.smtp_host && !business?.is_demo;
+  const sendAuto = !!(auto && canSend && business.auto_send?.review_request && business.auto_send?.review_opt_in_v2);
+  const mode = !auto ? "manual" : sendAuto ? "send" : "draft";
   const reqs = drafts.filter((d) => d.pillar === "review_request").sort((a, b) => new Date(b.created_date || 0) - new Date(a.created_date || 0));
   const sent = reqs.filter((d) => d.status === "sent").length;
   const pending = reqs.filter((d) => d.status === "pending" || d.status === "flagged_for_review").length;
-  const asked = new Set(reqs.map((d) => d.lead_id));
-  const toAsk = customers.filter((l) => !asked.has(l.id));
+  const asked = new Set(reqs.filter(d => alreadyAsked([d])).map(d => d.lead_id));
+  const toAsk = customers.filter(l => !asked.has(l.id) && l.consent_email === true && l.email && !l.is_demo);
   const leadOf = (id) => allLeads.find((l) => l.id === id) || customers.find((l) => l.id === id);
   const nameOf = (id) => leadOf(id)?.name;
   const isPending = (d) => d.status === "pending" || d.status === "flagged_for_review";
@@ -88,7 +92,7 @@ export default function Ocene() {
   };
   const saveLink = async () => {
     const url = linkInput.trim();
-    if (!/^https:\/\/.+\..+/.test(url)) { toast.error("Povezava se mora začeti s https://"); return false; }
+    if (!validReviewLink(url)) { toast.error("Kopirajte povezavo za mnenja iz Google profila podjetja."); return false; }
     return save({ google_review_link: url }, "Povezava je shranjena.");
   };
   const askFor = async (lead) => {
@@ -116,11 +120,24 @@ export default function Ocene() {
       {DELAYS.map(([h, l, d]) => <button key={h} onClick={() => save({ review_request_delay_hours: h }, "")} className={`rounded-2xl border-2 p-4 text-left transition-colors ${delay === h ? "border-primary bg-accent/40" : "hover:border-primary/40"}`}><span className="font-semibold block">{l}</span><span className="text-sm text-muted-foreground">{d}</span></button>)}
     </div>
   );
+  const chooseMode = (next) => {
+    if (saving || mode === next || (next === "send" && !canSend)) return;
+    if (next === "send" && !window.confirm("Naj BIRO 2 po izbranem zamiku pošlje prošnjo brez dodatne potrditve? To velja samo za prihodnje premike v fazo Stranka ob soglasju za e-pošto.")) return;
+    return save({review_requests_enabled: next !== "manual", auto_send: {...(business.auto_send || {}), review_request: next === "send", review_opt_in_v2: next === "send"}}, "Način priprave prošenj je shranjen.");
+  };
   const AutoSwitch = (
-    <label className="flex items-start gap-3 rounded-2xl border p-4 max-w-2xl cursor-pointer">
-      <Switch checked={auto} onCheckedChange={(v) => save({ review_requests_enabled: v }, v ? "Prošnje se bodo pripravljale same." : "Prošnje pripravite sami, ko želite.")} className="mt-0.5" />
-      <span><span className="font-semibold block">Prošnjo pripravi samodejno</span><span className="text-sm text-muted-foreground">Ko stranko v Strankah premaknete v »Stranka«, se prošnja pripravi sama. Pred pošiljanjem jo vedno potrdite vi.</span></span>
-    </label>
+    <fieldset className="space-y-2" disabled={saving}>
+      <legend className="font-semibold mb-2">Kdo pošlje prošnjo?</legend>
+      {[
+        ["manual","Izberem stranko sam","Prošnjo pripravite, ko jo potrebujete."],
+        ["draft","Najprej pregledam","Po izbranem zamiku vas čaka osnutek. Vi odločite, ali ga pošljete."],
+        ["send","Pošlji samodejno",canSend ? "Samo za nove zaključke po vklopu. Sporočilo gre iz vašega predala SMTP." : "Potrebujete aktivno naročnino, modul za ocene in povezan predal SMTP."]
+      ].map(([key,title,desc]) => <label key={key} className={`flex gap-3 p-4 rounded-xl border cursor-pointer ${mode === key ? "bg-accent/40 border-primary" : ""}`}>
+        <input type="radio" name="reviewMode" className="accent-primary mt-1 self-start" checked={mode===key} disabled={key==="send" && !canSend} onChange={()=>chooseMode(key)}/>
+        <span><strong className="block text-sm">{title}</strong><span className="text-sm text-muted-foreground">{desc}</span></span>
+      </label>)}
+      <p className="text-xs text-muted-foreground">Samo ob soglasju za e-pošto. Po poslani prošnji počakamo vsaj 60 dni. Sprememba podatkov stranke med čakanjem zaustavi postopek.</p>
+    </fieldset>
   );
 
   const steps = [{ key: "link", title: "Povezava do ocen", done: hasLink }, { key: "when", title: "Kdaj prosimo", done: hasLink && auto }, { key: "done", title: "Preglejte", done: false }];
@@ -128,7 +145,7 @@ export default function Ocene() {
   return (
     <div className="space-y-6">
       <HelperHeader icon={Star} tone="amber" title="Google ocene" subtitle="Po opravljenem delu stranko vljudno prosi za oceno na Googlu. Več ocen pomeni več novih strank."
-        ok={hasLink} statusLabel={!hasLink ? "Še ni nastavljeno" : auto ? "Deluje samodejno" : "Pripravljeno — prosite sami"}>
+        ok={hasLink} statusLabel={!hasLink ? "Dodajte povezavo" : mode === "manual" ? "Ročno" : (sendAuto ? "Samodejno pošiljanje" : "Osnutek za pregled") + " · " + delay + " h"}>
         {hasLink && <PillTabs value={tab} onChange={setTab} tabs={[{ key: "work", label: "Prošnje", icon: Star, badge: pending }, { key: "settings", label: "Nastavitve", icon: Settings2 }]} />}
       </HelperHeader>
 
@@ -153,9 +170,9 @@ export default function Ocene() {
                 </StepCard>
               )}
               {step === "done" && (
-                <StepCard n={3} total={3} title="Tako deluje" text="Nič se ne pošlje brez vas." onBack={() => setStep("when")}>
+                <StepCard n={3} total={3} title="Tako deluje" text={sendAuto ? "Pošiljanje brez dodatne potrditve je vključeno." : "Vsako prošnjo pred pošiljanjem potrdite."} onBack={() => setStep("when")}>
                   <ol className="space-y-3 max-w-2xl">
-                    {["Delo je opravljeno — stranko v Strankah premaknete v »Stranka«.", "Pripravi se prošnja za oceno v vašem slogu (primer je na desni).", "Prošnjo preberete in kliknete »Pošlji«. Stranka dobi e-pošto s povezavo do ocene."].map((t, i) => <li key={i} className="flex gap-3 items-start"><span className="w-7 h-7 rounded-full bg-primary text-white text-sm font-bold flex items-center justify-center shrink-0">{i + 1}</span><span className="pt-0.5">{t}</span></li>)}
+                    {["Delo je opravljeno — stranko v Strankah premaknete v »Stranka«.", auto ? "Po izbranem zamiku se pripravi prošnja." : "Na zavihku Prošnje izberite prejemnika.", sendAuto ? "Če so vsi pogoji še izpolnjeni, jo BIRO 2 pošlje sam." : "Preglejte besedilo in izberite Pošlji."].map((t, i) => <li key={i} className="flex gap-3 items-start"><span className="w-7 h-7 rounded-full bg-primary text-white text-sm font-bold flex items-center justify-center shrink-0">{i + 1}</span><span className="pt-0.5">{t}</span></li>)}
                   </ol>
                   {!linkInput.trim() && <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3 mt-5 max-w-2xl">Manjka še povezava do ocen (korak 1).</p>}
                 </StepCard>
@@ -170,7 +187,7 @@ export default function Ocene() {
       {hasLink && tab === "work" && (
         <div className="space-y-6">
           <div className="grid sm:grid-cols-3 gap-3">
-            <Stat value={toAsk.length} label="Stranke, ki jih še niste prosili" tone={toAsk.length ? "text-primary" : ""} />
+            <Stat value={toAsk.length} label="Na voljo za prošnjo" tone={toAsk.length ? "text-primary" : ""} />
             <Stat value={pending} label="Prošnje, ki čakajo na vašo potrditev" tone={pending ? "text-amber-600" : ""} />
             <Stat value={sent} label="Poslane prošnje doslej" />
           </div>
@@ -182,7 +199,7 @@ export default function Ocene() {
           <div className="grid xl:grid-cols-2 gap-6 items-start">
             <div className="card-elevated p-6">
               <h2 className="!text-lg">Koga lahko prosite za oceno</h2>
-              <p className="text-sm text-muted-foreground mt-1 mb-4">Stranke, za katere ste delo že opravili in jih še niste prosili.</p>
+              <p className="text-sm text-muted-foreground mt-1 mb-4">Stranke s soglasjem za e-pošto, brez odprte prošnje in brez poslane prošnje v zadnjih 60 dneh.</p>
               {toAsk.length === 0 ? <Empty icon={UserRound} title="Trenutno nikogar" text="Ko stranko v Strankah premaknete v »Stranka«, se pojavi tukaj." /> : (
                 <div className="divide-y">
                   {toAsk.slice(0, 12).map((l) => (
@@ -192,7 +209,7 @@ export default function Ocene() {
                       {busyFor === l.id ? (
                         <span className="flex items-center gap-2 shrink-0 text-sm text-muted-foreground"><Loader2 className="w-4 h-4 animate-spin" />Pripravljam …
                           <Button size="sm" variant="outline" onClick={() => { abortAsk.current = null; setBusyFor(null); }}><X className="w-3.5 h-3.5 mr-1" />Prekliči</Button></span>
-                      ) : <Button className="btn-brand gap-2 shrink-0" disabled={!!busyFor || !l.email} onClick={() => askFor(l)}><Star className="w-4 h-4" />Prosi za oceno</Button>}
+                      ) : <Button className="btn-brand gap-2 shrink-0" disabled={!!busyFor || !l.email || !l.consent_email} onClick={() => askFor(l)}><Star className="w-4 h-4" />Prosi za oceno</Button>}
                     </div>
                   ))}
                 </div>
