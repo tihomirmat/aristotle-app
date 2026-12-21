@@ -56,7 +56,7 @@ export default function PonudbeNova() {
 
   const [step, setStep] = useState(0);
   const [inputMethod, setInputMethod] = useState("form");
-  const [formValues, setFormValues] = useState({});
+  const [formValues, setFormValues] = useState(/** @type {Record<string, string>} */ ({}));
   const [uploadedFile, setUploadedFile] = useState(null);
   const [pasteText, setPasteText] = useState("");
   const [extracting, setExtracting] = useState(false);
