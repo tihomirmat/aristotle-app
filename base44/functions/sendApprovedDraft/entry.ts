@@ -4,7 +4,7 @@ import { imapConnect, findSentBox } from '../../shared/imap.js'; // kopija v Pos
 import { htmlToText, emailifyHtml, hasHtml } from '../../shared/campaignMail.js'; // oblikovano besedilo + podpis predala (2026-11-11b)
 import { openMailbox } from '../../shared/secretBox.js';
 
-const VERSION = 'send-approved-2026-11-12-enc';
+const VERSION = 'send-approved-2026-12-21-smtp';
 
 const EMAIL_APP_URL = (Deno.env.get('APP_URL') || 'https://aristotle-smart-growth.base44.app').replace(/\/$/, '');
 const EMAIL_FOOTER_COMPANY = Deno.env.get('EMAIL_FOOTER_COMPANY') || 'AI Aristotle';
@@ -69,11 +69,10 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'draft_id is required' }, { status: 400 });
     }
     const internal = isInternalCall(body);
-    const isWorkflowPayload = !!body.data?.id && !body.draft_id;
     let user = null;
     if (!internal) {
       user = await base44.auth.me().catch(() => null);
-      if (!user && !isWorkflowPayload) return Response.json({ error: 'Unauthorized', version: VERSION }, { status: 401 });
+      if (!user) return Response.json({ error: 'Unauthorized', version: VERSION }, { status: 401 });
     }
 
     const drafts = await base44.asServiceRole.entities.DraftMessage.filter({ id: draftId });
@@ -95,13 +94,6 @@ Deno.serve(async (req) => {
     if (user && !ownsBusiness(user, business)) {
       return Response.json({ error: 'Nimate dostopa do tega podjetja.', code: 'FORBIDDEN' }, { status: 403 });
     }
-    // Testni (demo) podatki: nikoli ne pošiljamo zares, tok pa se obnaša kot pri pravem pošiljanju.
-    if (lead.is_demo || draft.is_demo) {
-      const nowDemo = new Date().toISOString();
-      await base44.asServiceRole.entities.DraftMessage.update(draftId, { status: 'sent', sent_at: nowDemo, reviewer_notes: 'Testni podatki: sporočilo ni bilo zares poslano.' });
-      await base44.asServiceRole.entities.Lead.update(lead.id, { last_contacted_at: nowDemo, status: lead.status === 'new' ? 'contacted' : lead.status });
-      return Response.json({ success: true, demo: true, draft_id: draftId });
-    }
     if (lead.business_id !== draft.business_id) {
       await base44.asServiceRole.entities.DraftMessage.update(draftId, { status: 'failed', reviewer_notes: 'Varnostna zavrnitev: stranka ne pripada podjetju osnutka.' });
       return Response.json({ error: 'Lead/business mismatch', code: 'FORBIDDEN' }, { status: 403 });
@@ -116,17 +108,24 @@ Deno.serve(async (req) => {
       await base44.asServiceRole.entities.DraftMessage.update(draftId, { status: 'failed', reviewer_notes: 'Varnostna zavrnitev: osnutek ni bil ustvarjen s strani lastnika podjetja.' });
       return Response.json({ error: 'Draft origin not trusted', code: 'FORBIDDEN' }, { status: 403 });
     }
+    // Testni (demo) podatki: nikoli ne pošiljamo zares, tok pa se obnaša kot pri pravem pošiljanju.
+    if (business.is_demo || lead.is_demo || draft.is_demo) {
+      const nowDemo = new Date().toISOString();
+      await base44.asServiceRole.entities.DraftMessage.update(draftId, { status: 'sent', sent_at: nowDemo, reviewer_notes: 'Testni podatki: sporočilo ni bilo zares poslano.' });
+      await base44.asServiceRole.entities.Lead.update(lead.id, { last_contacted_at: nowDemo, status: lead.status === 'new' ? 'contacted' : lead.status });
+      return Response.json({ success: true, demo: true, draft_id: draftId });
+    }
     const PILLAR_MODULE = { reactivation: 'pillar_reactivation', review_request: 'pillar_reviews', referral_ask: 'pillar_reviews', web_form_lead: 'pillar_leads', chatbot_handoff: 'pillar_leads', booking_proposal: 'pillar_leads', campaign: 'pillar_reactivation', manual: 'pillar_leads' };
     if (isTrialExpired(business) || !hasModule(business, PILLAR_MODULE[draft.pillar] || 'pillar_reactivation')) {
       await base44.asServiceRole.entities.DraftMessage.update(draftId, { status: 'failed', reviewer_notes: 'Modul ni aktiven (preizkus končan ali modul ni kupljen). Aktivirajte naročnino v Nastavitve → Naročnina.' });
       return Response.json({ skipped: true, reason: 'module_locked', code: 'MODULE_LOCKED', error: 'Modul ni aktiven. Aktivirajte naročnino za nadaljevanje.' }, { status: 402 });
     }
 
-    if (!lead.email) {
+    if (typeof lead.email !== 'string' || !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(lead.email)) {
       await base44.asServiceRole.entities.DraftMessage.update(draftId, { status: 'failed', reviewer_notes: 'Lead has no email address.' });
       return Response.json({ skipped: true, reason: 'no lead email' });
     }
-    if (!lead.consent_email) {
+    if (lead.consent_email !== true) {
       await base44.asServiceRole.entities.DraftMessage.update(draftId, { status: 'skipped', reviewer_notes: 'Lead did not consent to email.' });
       return Response.json({ skipped: true, reason: 'no consent_email' });
     }
@@ -147,13 +146,27 @@ Deno.serve(async (req) => {
     const threadReply = !MARKETING && ['email', 'campaign'].includes(lead.source) && !!lead.email_message_id;
     // Ločen predal za kampanje: sporočilo kampanje gre s predala kampanje; odgovor osebi, ki je odgovorila na kampanjo, z istega predala.
     const mailboxId = draft.mailbox_id || (!MARKETING ? lead.reply_mailbox_id : null);
-    const campaignMailbox = mailboxId ? await openMailbox((await base44.asServiceRole.entities.SendingMailbox.filter({ id: mailboxId }).catch(() => []))[0]) : null;
-    if (campaignMailbox && campaignMailbox.business_id === business.id && campaignMailbox.smtp_host && campaignMailbox.smtp_pass) {
+    const stopSend = async (reason, error) => {
+      await base44.asServiceRole.entities.DraftMessage.update(draftId, { status: 'failed', reviewer_notes: error });
+      return Response.json({ success: false, code: reason, error });
+    };
+    const campaignMailbox = mailboxId ? await openMailbox((await base44.asServiceRole.entities.SendingMailbox.filter({ id: mailboxId, business_id: business.id }))[0]) : null;
+    if (mailboxId && (!campaignMailbox || campaignMailbox.business_id !== business.id || campaignMailbox.status === 'error' || !campaignMailbox.email || !campaignMailbox.smtp_host || !campaignMailbox.smtp_pass || campaignMailbox.is_demo)) {
+      return stopSend('MAILBOX_UNAVAILABLE', 'Izbrani predal ni na voljo. Preverite nastavitve predala za kampanje.');
+    }
+    if (campaignMailbox) {
       Object.assign(business, {
         email_provider: 'smtp', smtp_host: campaignMailbox.smtp_host, smtp_port: campaignMailbox.smtp_port, smtp_user: campaignMailbox.email, smtp_pass: campaignMailbox.smtp_pass,
         smtp_encryption: campaignMailbox.smtp_encryption, smtp_from_email: campaignMailbox.email, smtp_from_name: campaignMailbox.from_name || business.smtp_from_name,
         imap_enabled: !!campaignMailbox.imap_enabled, imap_host: campaignMailbox.imap_host, imap_port: campaignMailbox.imap_port, imap_user: campaignMailbox.email, imap_pass: campaignMailbox.imap_pass,
       });
+    }
+    if (business.email_provider !== 'smtp' || !business.smtp_host || !business.smtp_user || !business.smtp_pass) {
+      return stopSend('SMTP_REQUIRED', 'Pred pošiljanjem povežite svoj predal SMTP v Nastavitvah pod Povezave.');
+    }
+    if (draft.offer_generation_id) {
+      const [offer] = await base44.asServiceRole.entities.OfferGeneration.filter({ id: draft.offer_generation_id, business_id: business.id });
+      if (!offer || offer.business_id !== business.id) return stopSend('OFFER_UNAVAILABLE', 'Ponudba ni na voljo.');
     }
     // Podpis: HTML podpis predala za kampanje (lahko z logotipom) ali podpis podjetja.
     const sigHtml = campaignMailbox && hasHtml(campaignMailbox.signature_html) ? emailifyHtml(campaignMailbox.signature_html) : '';
@@ -170,17 +183,24 @@ Deno.serve(async (req) => {
     }
     const unsubUrl = `${APP_URL}/api/apps/${APP_ID}/functions/unsubscribe?lead=${encodeURIComponent(lead.id)}&t=${await unsubscribeToken(lead.id)}`;
     const footer = MARKETING ? `\n\n---\nČe teh sporočil ne želite več prejemati, se lahko odjavite tukaj: ${unsubUrl}\nali odgovorite na to sporočilo z besedo »Odjava«.` : '';
-    // Priloge (npr. PDF ponudbe): pri SMTP kot prava priloga; pri pošiljanju prek platforme kot povezava v besedilu.
-    const attachList = (Array.isArray(draft.attachments) ? draft.attachments : []).filter((a) => a && a.url).slice(0, 5);
+    const attachList = draft.attachments ?? [];
     const attachments = [];
+    if (!Array.isArray(attachList) || attachList.length > 5) return stopSend('ATTACHMENT_LIMIT', 'Preverite priponke. Dovoljenih je največ pet.');
     for (const a of attachList) {
-      try { const r = await fetch(a.url); if (r.ok) attachments.push({ filename: String(a.name || 'priloga.pdf'), content: new Uint8Array(await r.arrayBuffer()), contentType: r.headers.get('content-type') || 'application/pdf' }); } catch { /* povezava ostane v besedilu */ }
+      try {
+        if (!a?.url || new URL(a.url).protocol !== 'https:') throw new Error();
+        const r = await fetch(a.url, { signal: AbortSignal.timeout(15000), redirect: 'error' });
+        if (!r.ok) throw new Error();
+        const content = new Uint8Array(await r.arrayBuffer());
+        if (!content.length) throw new Error();
+        attachments.push({ filename: String(a.name || 'priloga.pdf'), content, contentType: r.headers.get('content-type') || 'application/pdf' });
+      } catch {
+        return stopSend('ATTACHMENT_UNAVAILABLE', 'Priponke ni mogoče prebrati. Sporočilo ni bilo poslano.');
+      }
     }
-    const missingAttach = attachList.filter((a) => !attachments.some((x) => x.filename === String(a.name || 'priloga.pdf')));
-    if (missingAttach.length) draft.body = `${draft.body || ''}\n\n${missingAttach.map((a) => `${a.name || 'Priloga'}: ${a.url}`).join('\n')}`;
     const fullBody = (draft.body || '') + signature + footer;
     const contentHtml = richBody || sigHtml
-      ? `${richBody || textToHtml(draft.body || '')}${missingAttach.length && richBody ? textToHtml(missingAttach.map((a) => `${a.name || 'Priloga'}: ${a.url}`).join('\n')) : ''}<div style="margin-top:16px">${sigHtml || textToHtml(signature)}</div>`
+      ? `${richBody || textToHtml(draft.body || '')}<div style="margin-top:16px">${sigHtml || textToHtml(signature)}</div>`
       : textToHtml((draft.body || '') + signature);
     const personalHtml = `<!doctype html><html lang="sl"><head><meta charset="utf-8"></head><body style="margin:0;padding:16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#111827">${contentHtml}</body></html>`;
     const fullHtml = !MARKETING ? personalHtml : emailHtml({
@@ -195,21 +215,12 @@ Deno.serve(async (req) => {
     const threadHeaders = threadReply ? { inReplyTo: lead.email_message_id, references: [lead.email_message_id] } : {};
 
     let sendError = null;
-    let sentVia = 'platform';
-    let sendNote = '';
-    const smtpComplete = !!(business.smtp_host && business.smtp_user && business.smtp_pass);
-    if (business.email_provider === 'smtp' && !smtpComplete) {
-      sendNote = 'Pošiljanje z vašega naslova ni v celoti nastavljeno — poslano prek AI Aristotle v vašem imenu.';
-    }
-
-    if (business.email_provider === 'smtp' && smtpComplete) {
-      sentVia = 'smtp';
+    {
       const transporter = nodemailer.createTransport({
         host: business.smtp_host,
         port: Number(business.smtp_port) || 587,
         secure: business.smtp_encryption === 'ssl_tls' || Number(business.smtp_port) === 465,
-        requireTLS: business.smtp_encryption === 'starttls',
-        ignoreTLS: business.smtp_encryption === 'none',
+        requireTLS: !(business.smtp_encryption === 'ssl_tls' || Number(business.smtp_port) === 465),
         connectionTimeout: 15000,
         auth: { user: business.smtp_user, pass: business.smtp_pass },
       });
@@ -239,13 +250,6 @@ Deno.serve(async (req) => {
           try { const sent = findSentBox(await c.list()); if (sent) await c.append(sent.path, raw, ['\\Seen']); } finally { await c.logout(); }
         } catch { /* ignore */ }
       }
-    } else {
-      try {
-        const links = attachList.length && !missingAttach.length ? `<p>${attachList.map((a) => `<a href="${escHtml(a.url)}">${escHtml(a.name || 'Priloga')}</a>`).join('<br>')}</p>` : '';
-        await base44.asServiceRole.integrations.Core.SendEmail({ to: lead.email, subject, body: links ? fullHtml.replace('</body>', `${links}</body>`) : fullHtml, from_name: business.name });
-      } catch (e) {
-        sendError = e.message || 'Platformsko pošiljanje ni uspelo';
-      }
     }
 
     if (sendError) {
@@ -255,7 +259,7 @@ Deno.serve(async (req) => {
     }
 
     const now = new Date().toISOString();
-    if (campaignMailbox && sentVia === 'smtp') {
+    if (campaignMailbox) {
       const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Ljubljana' }).format(new Date());
       await base44.asServiceRole.entities.SendingMailbox.update(campaignMailbox.id, {
         sent_date: today, sent_today: (campaignMailbox.sent_date === today ? Number(campaignMailbox.sent_today) || 0 : 0) + 1,
@@ -266,7 +270,7 @@ Deno.serve(async (req) => {
       await base44.asServiceRole.entities.Business.update(business.id, { trial_sends_remaining: Math.max(0, (business.trial_sends_remaining ?? 20) - 1) });
     }
     await Promise.all([
-      base44.asServiceRole.entities.DraftMessage.update(draftId, { status: 'sent', sent_at: now, ...(sendNote ? { reviewer_notes: `Poslano (${sentVia}). ${sendNote}` } : {}) }),
+      base44.asServiceRole.entities.DraftMessage.update(draftId, { status: 'sent', sent_at: now }),
       base44.asServiceRole.entities.Lead.update(lead.id, { last_contacted_at: now, status: lead.status === 'new' ? 'contacted' : lead.status }),
       ...(draft.offer_generation_id ? [base44.asServiceRole.entities.OfferGeneration.update(draft.offer_generation_id, { offer_status: 'sent' }).catch(() => null)] : []),
       base44.asServiceRole.entities.UsageLog.create({ business_id: business.id, date: now.split('T')[0], pillar: draft.pillar, feature: 'email_send', subfeature: 'sent', model: 'none', input_tokens: 0, output_tokens: 0, cost_eur: 0, is_demo: draft.is_demo || false }),
