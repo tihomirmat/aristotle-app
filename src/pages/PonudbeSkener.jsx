@@ -1,3 +1,4 @@
+import { uploadForProcessing } from "@/lib/private-files";
 import React, { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
@@ -49,7 +50,7 @@ export default function PonudbeSkener() {
         const ext = uploadedFile.name.split('.').pop().toLowerCase();
         if (['jpg', 'jpeg', 'png'].includes(ext)) {
           // Upload and use Anthropic vision via offerExtract
-          const { file_url } = await base44.integrations.Core.UploadFile({ file: uploadedFile });
+          const { file_url } = await uploadForProcessing(uploadedFile);
           const res = await base44.integrations.Core.InvokeLLM({
             prompt: `Ekstrahiraj vso besedilo iz te slike ponudbe/dokumenta. Vrni samo besedilo, brez formatiranja.`,
             file_urls: [file_url],
@@ -78,7 +79,7 @@ export default function PonudbeSkener() {
           });
           textContent = extracted.output?.full_text || extractedText || "";
         } else if (['mp4', 'mov', 'webm', 'mp3', 'wav', 'm4a'].includes(ext)) {
-          const { file_url } = await base44.integrations.Core.UploadFile({ file: uploadedFile });
+          const { file_url } = await uploadForProcessing(uploadedFile);
           const transcript = await base44.integrations.Core.TranscribeAudio({ audio_url: file_url });
           textContent = transcript;
         }
