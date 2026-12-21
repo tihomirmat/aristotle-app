@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { makeReview } from '../../shared/reviewRules.js';
 import Anthropic from 'npm:@anthropic-ai/sdk@0.39.0';
 
 const anthropic = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY") });
@@ -125,6 +126,8 @@ Deno.serve(async (req) => {
     if (!hasModule(business, requiredModule)) {
       return Response.json({ error: 'Ta modul ni aktiven. Aktivirajte ga v Nastavitve → Naročnina.', code: 'MODULE_LOCKED' }, { status: 402 });
     }
+
+    if (pillar === 'review_request') return Response.json(await makeReview(base44.asServiceRole.entities, business, lead));
 
     // ─── DEDUPE: isti lead + pillar + korak v zadnjih 15 min (webhook + workflow sprožita generateDraft dvakrat) ───
     const recentSince = new Date(Date.now() - 15 * 60 * 1000).toISOString();
