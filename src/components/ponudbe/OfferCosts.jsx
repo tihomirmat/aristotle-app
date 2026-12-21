@@ -21,6 +21,7 @@ export default function OfferCosts({ price="", onApply=null, locked=false, reduc
   const [override,setOverride] = useState(null);
   const [discount,setDiscount] = useState("0");
   const [note,setNote] = useState("");
+  const [applied,setApplied] = useState("");
   const [open,setOpen] = useState(expanded);
   const sale = locked || override===null ? price : override;
   const rate = locked ? reduction : discount;
@@ -31,8 +32,8 @@ export default function OfferCosts({ price="", onApply=null, locked=false, reduc
   const choose = cents => { setOverride(priceText(cents)); setDiscount("0"); setNote(""); };
   const apply = () => {
     if (!onApply || !r?.net) return;
-    if (onApply(r.net)===false) { setNote("Skrajšajte posebnosti ponudbe in poskusite znova."); return; }
-    setOverride(null); setDiscount("0"); setNote("Končna cena je vpisana v ponudbo. Preverite jo pred izdajo.");
+    if (onApply(r.net)===false) { setApplied(""); setNote("Skrajšajte posebnosti ponudbe in poskusite znova."); return; }
+    setOverride(null); setDiscount("0"); setApplied(priceText(r.net)); setNote("Končna cena je vpisana v ponudbo. Preverite jo pred izdajo.");
   };
   const panel = <div className="space-y-4">
     <p className="text-xs text-muted-foreground">Interni izračun brez DDV. Stroški in marža ostanejo v tem prikazu in se ob odhodu izbrišejo.</p>
@@ -76,7 +77,7 @@ export default function OfferCosts({ price="", onApply=null, locked=false, reduc
           {onApply && <Button type="button" disabled={disabled || !r.net} onClick={apply}>Vpiši končno ceno v ponudbo</Button>}
         </div>}
         {onApply && <p className="text-xs text-muted-foreground">Prenese se le znesek po popustu. Če je popust že naveden v besedilu ponudbe, preverite, da se ne upošteva dvakrat.</p>}
-        {note && <p role="status" className="text-sm font-semibold">{note}</p>}
+        {note && (!applied || applied===price) && <p role="status" className="text-sm font-semibold">{note}</p>}
       </div>}
     <button type="button" className="text-sm underline" onClick={()=>{setValues(initial);setOverride(null);setDiscount("0");setNote("");}}>Ponastavi izračun</button>
   </div>;
