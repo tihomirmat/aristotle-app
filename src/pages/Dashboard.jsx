@@ -1,3 +1,4 @@
+import { hasModule } from "@/lib/entitlements";
 import { featureOn } from "@/lib/features";
 import React, { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -202,6 +203,11 @@ export default function Dashboard() {
             ); return k.href ? <Link key={k.label} to={k.href}>{inner}</Link> : <div key={k.label}>{inner}</div>; })}
           </div>
 
+          {featureOn(business,"offers") && hasModule(business,"pillar_offers") && <Link to="/ponudbe?tab=analize" className="card-elevated card-hover flex gap-3 items-center p-4">
+            <FileSignature size={18} className="text-primary shrink-0"/>
+            <span className="flex-1 text-sm font-medium">Analize ponudb<span className="block text-xs text-muted-foreground mt-1 font-normal">Sprejete ponudbe, stroški in marža</span></span>
+            <ArrowRight size={16}/>
+          </Link>}
           <Panel icon={Users} title="Stranke po fazah" to="/stranke?tab=stranke" cta="Odpri" tone="text-muted-foreground">
             <div className="px-5 py-4 space-y-2.5">
               {STAGES.map((s) => { const n = stageCount(s.key); return (
