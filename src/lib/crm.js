@@ -1,7 +1,7 @@
 // Skupne CRM konstante in pomočniki (faze, viri, vrste dogodkov, opravila, kampanje).
 import { Mail, FileText, MessageSquare, Upload, PenLine, Phone, Users, StickyNote, CheckCircle2, FileSignature, CalendarCheck, Settings2, MailOpen, Send, Smartphone } from "lucide-react";
 import { base44 } from "@/api/base44Client";
-import { format, formatDistanceToNowStrict, isToday, isTomorrow, isPast, startOfDay } from "date-fns";
+import { format, formatDistanceToNowStrict, isToday, isTomorrow, isPast } from "date-fns";
 import { sl } from "date-fns/locale";
 
 export const STAGES = [
@@ -76,19 +76,13 @@ export const initials = (name) => String(name || "?").split(/\s+/).filter(Boolea
 export const dueLabel = (d) => {
   if (!d) return { text: "Brez roka", cls: "text-muted-foreground" };
   const dt = new Date(d);
+  if (!Number.isFinite(dt.getTime())) return { text: "Preverite rok", cls: "text-amber-700" };
   if (isPast(dt) && !isToday(dt)) return { text: `Zamuja · ${fmtDate(dt)}`, cls: "text-red-600 font-medium" };
   if (isToday(dt)) return { text: `Danes${dt.getHours() || dt.getMinutes() ? " ob " + format(dt, "HH:mm") : ""}`, cls: "text-primary font-medium" };
   if (isTomorrow(dt)) return { text: "Jutri", cls: "text-foreground" };
   return { text: fmtDate(dt, "EEE, d. M."), cls: "text-muted-foreground" };
 };
-export const taskBucket = (t) => {
-  if (!t.due_at) return "later";
-  const d = new Date(t.due_at);
-  if (d < startOfDay(new Date())) return "overdue";
-  if (isToday(d)) return "today";
-  if (d - new Date() < 7 * 86400000) return "week";
-  return "later";
-};
+export { taskBucket } from "./taskList.js";
 
 export const logActivity = (business, data) =>
   base44.entities.Activity.create({
