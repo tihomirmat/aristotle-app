@@ -1,3 +1,4 @@
+import { uploadForProcessing } from "@/lib/private-files";
 import React, { useState, useEffect } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -154,12 +155,12 @@ export default function PonudbeNova() {
         const ext = uploadedFile.name.split('.').pop().toLowerCase();
         let fileUrl = "";
         if (['mp4', 'mov', 'webm', 'mp3', 'wav', 'm4a'].includes(ext)) {
-          const uploaded = await base44.integrations.Core.UploadFile({ file: uploadedFile });
+          const uploaded = await uploadForProcessing(uploadedFile);
           const transcript = await base44.integrations.Core.TranscribeAudio({ audio_url: uploaded.file_url });
           const res = await offerExtract({ business_id: business.id, file_url: transcript, file_type: "transcript", variables: allVariables });
           extractedVars = res.data?.extracted_values || {};
         } else {
-          const uploaded = await base44.integrations.Core.UploadFile({ file: uploadedFile });
+          const uploaded = await uploadForProcessing(uploadedFile);
           fileUrl = uploaded.file_url;
           const res = await offerExtract({ business_id: business.id, file_url: fileUrl, file_type: ext, variables: allVariables });
           extractedVars = res.data?.extracted_values || {};
@@ -474,7 +475,7 @@ export default function PonudbeNova() {
               <Textarea value={emailForm.message} onChange={(e) => setEmailForm({ ...emailForm, message: e.target.value })} placeholder="Spoštovani, v prilogi vam pošiljamo ponudbo …" className="h-24 text-sm" />
             </div>
             <p className="text-xs text-muted-foreground">
-              {business?.email_provider === "smtp" && business?.smtp_host ? "Poslano bo iz vašega e-poštnega predala, ponudba bo v priponki (PDF)." : "Poslano bo z našega naslova s povezavama za prenos ponudbe (PDF in Word)."}
+              {business?.email_provider === "smtp" && business?.smtp_host ? "Poslano bo iz vašega e-poštnega predala, ponudba bo v priponki (PDF)." : "Pred pošiljanjem povežite predal SMTP v Nastavitvah pod Povezave."}
             </p>
           </div>
           <div className="flex gap-2 justify-end mt-2">
